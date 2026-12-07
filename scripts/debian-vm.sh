@@ -30,6 +30,52 @@ if [[ ! -f "$image" ]]; then
     curl --fail --location --silent --show-error "$image_base/$sums" -o "$cache_dir/$sums"
 fi
 (cd "$cache_dir" && awk -v file="$image_name" '$2 == file || $2 == "*" file' "$sums" | "$checksum" -c -)
+
+accelerator=(-accel tcg -cpu max)
+if [[ -r /dev/kvm && -w /dev/kvm ]]; then accelerator=(-accel kvm -cpu host); fi
+echo "Using QEMU accelerator: ${accelerator[*]}"
+
+vm_packages="nftables, openssh-server, minisign, ca-certificates, iproute2, python3, ufw"
+image_digest=$("$checksum" "$image" | awk '{print $1}')
+prep_stamp="${image_digest}|${vm_packages}|v1"
+prepared="$cache_dir/prepared-$image_name"
+if [[ ! -f "$prepared" || "$(cat "$prepared.stamp" 2>/dev/null || true)" != "$prep_stamp" ]]; then
+    echo "Preparing cached VM package image ($prepared)"
+    qemu-img create -q -f qcow2 -F qcow2 -b "$image" "$run_dir/prep.qcow2" 8G
+    cat >"$run_dir/prep-meta-data" <<'META'
+instance-id: x-node-vm-prep
+local-hostname: x-node-prep
+META
+    cat >"$run_dir/prep-user-data" <<PREP
+#cloud-config
+ssh_pwauth: false
+package_update: true
+packages: [$vm_packages]
+runcmd:
+  - cloud-init clean --logs --seed
+  - truncate -s 0 /etc/machine-id
+  - rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_*
+  - sync
+  - systemctl --no-block poweroff
+PREP
+    cloud-localds "$run_dir/prep-seed.img" "$run_dir/prep-user-data" "$run_dir/prep-meta-data"
+    qemu-system-x86_64 "${accelerator[@]}" -m 1536 -smp 2 -object rng-random,filename=/dev/urandom,id=rng0 -device virtio-rng-pci,rng=rng0 -drive "file=$run_dir/prep.qcow2,format=qcow2,if=virtio" -drive "file=$run_dir/prep-seed.img,format=raw,if=virtio" -netdev user,id=network -device virtio-net-pci,netdev=network -no-reboot -display none -serial "file:$run_dir/prep-console.log" &
+    qemu_pid=$!
+    prep_deadline=$((SECONDS + 600))
+    while kill -0 "$qemu_pid" 2>/dev/null; do
+        if (( SECONDS >= prep_deadline )); then
+            cat "$run_dir/prep-console.log" || true
+            exit 1
+        fi
+        sleep 2
+    done
+    wait "$qemu_pid"
+    qemu_pid=''
+    qemu-img convert -q -O qcow2 "$run_dir/prep.qcow2" "$prepared.tmp"
+    mv -f "$prepared.tmp" "$prepared"
+    printf '%s\n' "$prep_stamp" > "$prepared.stamp"
+fi
+
 cd "$workspace"
 make build-amd64
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o dist/host-fixture ./cmd/host-fixture
@@ -51,20 +97,17 @@ users:
 write_files:
   - path: /etc/x-node-fixture-vm
     content: disposable
-package_update: true
-packages: [nftables, openssh-server, minisign, ca-certificates, iproute2, python3, ufw]
 USER
 cloud-localds "$run_dir/seed.img" "$run_dir/user-data" "$run_dir/meta-data"
-qemu-img create -q -f qcow2 -F qcow2 -b "$image" "$run_dir/root.qcow2" 8G
-accelerator=(-accel tcg -cpu max)
-if [[ -r /dev/kvm && -w /dev/kvm ]]; then accelerator=(-accel kvm -cpu host); fi
-qemu-system-x86_64 "${accelerator[@]}" -m 1536 -smp 2 -drive "file=$run_dir/root.qcow2,format=qcow2,if=virtio" -drive "file=$run_dir/seed.img,format=raw,if=virtio" -netdev user,id=network,hostfwd=tcp:127.0.0.1:10022-:22 -device virtio-net-pci,netdev=network -display none -serial "file:$run_dir/console.log" &
+qemu-img create -q -f qcow2 -F qcow2 -b "$prepared" "$run_dir/root.qcow2" 8G
+qemu-system-x86_64 "${accelerator[@]}" -m 1536 -smp 2 -object rng-random,filename=/dev/urandom,id=rng0 -device virtio-rng-pci,rng=rng0 -drive "file=$run_dir/root.qcow2,format=qcow2,if=virtio" -drive "file=$run_dir/seed.img,format=raw,if=virtio" -netdev user,id=network,hostfwd=tcp:127.0.0.1:10022-:22 -device virtio-net-pci,netdev=network -display none -serial "file:$run_dir/console.log" &
 qemu_pid=$!
 ssh_args=(-i "$run_dir/ssh-key" -p 10022 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=2 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o BatchMode=yes)
 ready=false
-for attempt in $(seq 1 90); do
+ready_deadline=$((SECONDS + 240))
+while (( SECONDS < ready_deadline )); do
     if ssh "${ssh_args[@]}" fixture@127.0.0.1 'cloud-init status --wait >/dev/null'; then ready=true; break; fi
-    sleep 2
+    sleep 1
 done
 if ! "$ready"; then cat "$run_dir/console.log"; exit 1; fi
 scp -i "$run_dir/ssh-key" -P 10022 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null dist/x-node-linux-amd64 dist/xnodectl-linux-amd64 dist/host-fixture deploy/x-node.service deploy/x-node-firewall.service fixture@127.0.0.1:/tmp/
@@ -79,14 +122,13 @@ echo 'Requesting disposable host reboot'
 timeout 30s ssh "${ssh_args[@]}" fixture@127.0.0.1 'sudo systemctl enable x-node.service && sudo systemctl reboot --no-block' || true
 rebooted=false
 reboot_deadline=$((SECONDS + 240))
-for attempt in $(seq 1 90); do
+while (( SECONDS < reboot_deadline )); do
     # SSH starts before confirmed firewall restore/UFW takeover completes. An
     # early connection can be lost during that policy transition; wait until
     # the oneshot completed and the agent has a PID before verification itself.
     current_boot=$(timeout 8s ssh "${ssh_args[@]}" fixture@127.0.0.1 'sudo /usr/local/libexec/x-node-host-fixture --boot-ready' 2>/dev/null || true)
-    if (( SECONDS >= reboot_deadline )); then break; fi
     if [[ -n "$current_boot" && "$current_boot" != "$initial_boot" ]]; then rebooted=true; break; fi
-    sleep 2
+    sleep 1
 done
 if ! "$rebooted"; then
     echo 'Host did not return with a new boot identity, completed firewall restore and agent PID within four minutes.' >&2

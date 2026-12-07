@@ -14,6 +14,7 @@ import (
 	"github.com/xtls/xray-core/common/buf"
 	"github.com/xtls/xray-core/common/mux"
 	xnet "github.com/xtls/xray-core/common/net"
+	xproto "github.com/xtls/xray-core/common/protocol"
 	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/features/outbound"
 	"github.com/xtls/xray-core/features/routing"
@@ -37,7 +38,7 @@ func startReverseBridgeWorker(t *testing.T, terminal *Runtime, bridgeTag string)
 	dispatcher := terminal.instance.GetFeature(routing.DispatcherType()).(routing.Dispatcher)
 	reader1, writer1 := pipe.New(pipe.WithSizeLimit(2 * buf.Size))
 	reader2, writer2 := pipe.New(pipe.WithSizeLimit(2 * buf.Size))
-	workerCtx, cancel := context.WithCancel(session.ContextWithInbound(context.Background(), &session.Inbound{Tag: bridgeTag, Name: "vless-reverse"}))
+	workerCtx, cancel := context.WithCancel(session.ContextWithInbound(context.Background(), &session.Inbound{Tag: bridgeTag, Name: "vless-reverse", User: &xproto.MemoryUser{}}))
 	worker := &reverse.BridgeWorker{Tag: bridgeTag, Dispatcher: dispatcher}
 	muxWorker, err := mux.NewServerWorker(session.ContextWithIsReverseMux(workerCtx, true), worker, &transport.Link{Reader: reader1, Writer: writer2})
 	if err != nil {

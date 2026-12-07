@@ -20,3 +20,27 @@ func TestAuxiliaryInboundsCannotBypassManagedAccountIsolation(t *testing.T) {
 		t.Fatal("managed user bound an unmetered auxiliary listener")
 	}
 }
+
+func TestReverseBridgeTagsValidation(t *testing.T) {
+	valid := `{"inbounds":[],"outbounds":[{"tag":"rp-client","protocol":"vless","settings":{"address":"203.0.113.10","port":20443,"id":"11111111-1111-4111-8111-111111111111","encryption":"none","reverse":{"tag":"rp-bridge-1"}}}]}`
+	tags, err := ReverseBridgeTags(json.RawMessage(valid))
+	if err != nil || len(tags) != 1 || tags[0] != "rp-bridge-1" {
+		t.Fatalf("ReverseBridgeTags = (%v, %v), want [rp-bridge-1]", tags, err)
+	}
+	for _, bad := range []string{
+		`{"outbounds":[{"tag":"c1","protocol":"vless","settings":{"reverse":{"tag":"_xnode_bad"}}}]}`,
+		`{"outbounds":[{"tag":"c1","protocol":"vless","settings":{"reverse":{"tag":"dup"}}},{"tag":"c2","protocol":"vless","settings":{"reverse":{"tag":"dup"}}}]}`,
+		`{"outbounds":[{"tag":"c1","protocol":"vless","settings":{"reverse":{"tag":""}}}]}`,
+	} {
+		if _, err := ReverseBridgeTags(json.RawMessage(bad)); err == nil {
+			t.Fatalf("invalid reverse bridge document accepted: %s", bad)
+		}
+	}
+	bound := Config{
+		Xray:  json.RawMessage(`{"inbounds":[{"tag":"rp-bridge-1","protocol":"vless","settings":{"decryption":"none"}}],"outbounds":[{"tag":"c1","protocol":"vless","settings":{"address":"203.0.113.10","port":20443,"id":"11111111-1111-4111-8111-111111111111","encryption":"none","reverse":{"tag":"rp-bridge-1"}}}]}`),
+		Users: []User{{ID: 1, UUID: "secret", InboundTags: []string{"rp-bridge-1"}}},
+	}
+	if err := bound.Validate(); err == nil {
+		t.Fatal("managed user bound a reverse bridge listener")
+	}
+}

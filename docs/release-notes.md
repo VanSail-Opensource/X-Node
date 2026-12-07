@@ -1,3 +1,12 @@
+# X-Node v2.0.34
+
+Supports panel-managed VLESS reverse-proxy terminal bridges without dummy local
+utility listeners. Native reverse outbounds and bridge declarations admit
+unauthenticated bridge traffic directly through their configured reverse routes,
+keep reverse tunnel streams outside member billing on terminal hosts, and
+raise the configuration outbound validation cap to 4096 handlers for larger
+reverse-proxy member fleets.
+
 # X-Node v2.0.33
 
 Reduces CPU and allocation overhead found during fleet profiling. Idle utility

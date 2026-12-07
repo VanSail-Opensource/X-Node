@@ -117,6 +117,9 @@ func (p *inboundUpdate) commit() {
 	if !maps.Equal(r.current.Auxiliary, p.next.Auxiliary) {
 		r.bridge.setAuxiliary(p.next.Auxiliary)
 	}
+	if !maps.Equal(r.current.ReverseBridges, p.next.ReverseBridges) {
+		r.bridge.setReverseBridges(p.next.ReverseBridges)
+	}
 	for _, swap := range p.swaps {
 		_ = swap.handler.replace(swap.next)
 	}

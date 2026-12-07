@@ -9,12 +9,55 @@ import (
 	"testing"
 	"time"
 
+	"github.com/xtls/xray-core/app/reverse"
+	"github.com/xtls/xray-core/common"
+	"github.com/xtls/xray-core/common/buf"
+	"github.com/xtls/xray-core/common/mux"
+	xnet "github.com/xtls/xray-core/common/net"
+	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/features/outbound"
+	"github.com/xtls/xray-core/features/routing"
+	"github.com/xtls/xray-core/proxy"
 	vlessin "github.com/xtls/xray-core/proxy/vless/inbound"
+	"github.com/xtls/xray-core/transport"
+	"github.com/xtls/xray-core/transport/internet"
+	"github.com/xtls/xray-core/transport/pipe"
 
 	"github.com/VanSail-Opensource/X-Node/internal/protocol"
 	"github.com/VanSail-Opensource/X-Node/internal/sessions"
 )
+
+func startReverseBridgeWorker(t *testing.T, terminal *Runtime, bridgeTag string) func() {
+	t.Helper()
+	managed := terminal.instance.GetFeature(outbound.ManagerType()).(*managedManager).getManagedHandler("rp-dialer").(*managedOutbound)
+	dialer := managed.Handler.(interface {
+		proxy.GetOutbound
+		internet.Dialer
+	})
+	dispatcher := terminal.instance.GetFeature(routing.DispatcherType()).(routing.Dispatcher)
+	reader1, writer1 := pipe.New(pipe.WithSizeLimit(2 * buf.Size))
+	reader2, writer2 := pipe.New(pipe.WithSizeLimit(2 * buf.Size))
+	workerCtx, cancel := context.WithCancel(session.ContextWithInbound(context.Background(), &session.Inbound{Tag: bridgeTag, Name: "vless-reverse"}))
+	worker := &reverse.BridgeWorker{Tag: bridgeTag, Dispatcher: dispatcher}
+	muxWorker, err := mux.NewServerWorker(session.ContextWithIsReverseMux(workerCtx, true), worker, &transport.Link{Reader: reader1, Writer: writer2})
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	worker.Worker = muxWorker
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		processCtx := session.ContextWithOutbounds(workerCtx, []*session.Outbound{{Target: xnet.Destination{Address: xnet.DomainAddress("v1.rvs.cool")}}})
+		_ = dialer.GetOutbound().Process(processCtx, &transport.Link{Reader: reader2, Writer: writer1}, dialer)
+		_ = common.Interrupt(reader1)
+		_ = common.Interrupt(reader2)
+		_ = muxWorker.Close()
+	}()
+	stop := func() { cancel(); _ = muxWorker.Close(); <-done }
+	t.Cleanup(stop)
+	return stop
+}
 
 func TestVLESSReverseBridgeReconnectAndLiveReloadPreservePortalAndAccounting(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -60,20 +103,20 @@ func TestVLESSReverseBridgeReconnectAndLiveReloadPreservePortalAndAccounting(t *
 			"inbounds":[],
 			"outbounds":[
 				{"tag":"direct-v4","protocol":"freedom","settings":{"finalRules":[{"action":"allow","ip":["127.0.0.0/8","::1/128"]}]}},
-				{"tag":"rp-client","protocol":"vless","settings":{"address":"127.0.0.1","port":%d,"encryption":"none","id":%q,"reverse":{"tag":%q}}}
+				{"tag":"rp-dialer","protocol":"vless","settings":{"vnext":[{"address":"127.0.0.1","port":%d,"users":[{"id":%q,"encryption":"none"}]}]}}
 			],
 			"routing":{"domainStrategy":"IPIfNonMatch","rules":[{"type":"field","inboundTag":[%q],"outboundTag":"direct-v4"}]}
-		}`, portalPort, bridgeUUID, bridgeTag, bridgeTag)),
+		}`, portalPort, bridgeUUID, bridgeTag)),
 		Users: []protocol.User{},
 	}
-	startTerminal := func() (*Runtime, *sessions.Registry) {
-		reg := sessions.New()
-		rt := New(reg)
-		if err := rt.Apply(context.Background(), terminalConfig); err != nil {
-			t.Fatal(err)
-		}
-		return rt, reg
+	terminalRegistry := sessions.New()
+	terminalRuntime := New(terminalRegistry)
+	defer terminalRuntime.Stop()
+	if err := terminalRuntime.Apply(context.Background(), terminalConfig); err != nil {
+		t.Fatal(err)
 	}
+	terminalRuntime.bridge.setReverseBridges(map[string]bool{bridgeTag: true})
+
 	awaitRequest := func(client *http.Client) {
 		t.Helper()
 		deadline := time.Now().Add(8 * time.Second)
@@ -81,12 +124,12 @@ func TestVLESSReverseBridgeReconnectAndLiveReloadPreservePortalAndAccounting(t *
 			if requestOK(client, upstream.URL) {
 				return
 			}
-			time.Sleep(150 * time.Millisecond)
+			time.Sleep(50 * time.Millisecond)
 		}
 		t.Fatal("reverse bridge request failed")
 	}
 
-	terminal1, _ := startTerminal()
+	stopWorker1 := startReverseBridgeWorker(t, terminalRuntime, bridgeTag)
 	client1 := testClient(t, memberPort, memberUUID, false)
 	awaitRequest(client1)
 	awaitMeteredTraffic(t, entryRegistry, 1, 1, 1)
@@ -100,10 +143,13 @@ func TestVLESSReverseBridgeReconnectAndLiveReloadPreservePortalAndAccounting(t *
 		t.Fatal("managedManager.getManagedHandler did not preserve accounting wrapper")
 	}
 
-	// Simulate terminal disconnect/restart while the entry instance stays live.
-	terminal1.Stop()
-	terminal2, terminalReg2 := startTerminal()
-	defer terminal2.Stop()
+	// Open a second concurrent worker, then drop both and reconnect with a third.
+	stopWorker2 := startReverseBridgeWorker(t, terminalRuntime, bridgeTag)
+	awaitRequest(client1)
+	stopWorker1()
+	stopWorker2()
+
+	startReverseBridgeWorker(t, terminalRuntime, bridgeTag)
 	awaitRequest(client1)
 	awaitMeteredTraffic(t, entryRegistry, 1, firstTotals[0]+1, firstTotals[1]+1)
 
@@ -115,7 +161,7 @@ func TestVLESSReverseBridgeReconnectAndLiveReloadPreservePortalAndAccounting(t *
 	}
 	awaitRequest(testClient(t, memberPort, secondUUID, false))
 	awaitMeteredTraffic(t, entryRegistry, 2, 1, 1)
-	for id, totals := range terminalReg2.Counters() {
+	for id, totals := range terminalRegistry.Counters() {
 		if totals[0] != 0 || totals[1] != 0 {
 			t.Fatalf("terminal charged reverse bridge bytes to user %d: %v", id, totals)
 		}

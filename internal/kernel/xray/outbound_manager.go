@@ -12,6 +12,7 @@ import (
 
 	"github.com/xtls/xray-core/common"
 	"github.com/xtls/xray-core/features/outbound"
+	vlessin "github.com/xtls/xray-core/proxy/vless/inbound"
 )
 
 // Xray's public Manager does not replace a set of handlers atomically. The
@@ -136,8 +137,23 @@ func (m *managedManager) GetDefaultHandler() outbound.Handler {
 	return nil
 }
 
+func (m *managedManager) getManagedHandler(tag string) outbound.Handler {
+	if h := m.table.Load().tagged[tag]; h != nil {
+		return h
+	}
+	return nil
+}
+
 func (m *managedManager) GetHandler(tag string) outbound.Handler {
 	if h := m.table.Load().tagged[tag]; h != nil {
+		// Xray's VLESS inbound looks up dynamic reverse portals via
+		// Manager.GetHandler and type-asserts *vless/inbound.Reverse on
+		// additional workers and reconnects. Dispatched traffic continues to
+		// read *managedOutbound via getManagedHandler / PickRouteAndHandler so
+		// member admission and accounting remain enforced.
+		if rev, ok := h.Handler.(*vlessin.Reverse); ok {
+			return rev
+		}
 		return h
 	}
 	return nil

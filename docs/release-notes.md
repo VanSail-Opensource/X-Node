@@ -1,3 +1,12 @@
+# X-Node v2.0.35
+
+Fixes VLESS reverse-proxy portal reconnections and multi-worker scaling on entry
+nodes. `managedManager.GetHandler` now unwraps dynamically registered
+`*vless/inbound.Reverse` handlers so Xray's VLESS inbound accepts replacement
+reverse connections and additional mux workers after an initial worker closes or
+a terminal restarts, while internal routing and dispatcher lookups retain the
+`managedOutbound` wrapper to enforce member admission and traffic accounting.
+
 # X-Node v2.0.34
 
 Supports panel-managed VLESS reverse-proxy terminal bridges without dummy local

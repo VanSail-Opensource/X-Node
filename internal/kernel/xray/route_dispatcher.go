@@ -419,6 +419,13 @@ func sniffRoute(ctx context.Context, cReader *routeCachedReader, metadataOnly bo
 	return contentResult, contentErr
 }
 
+func (d *routeDispatcher) getHandler(tag string) outbound.Handler {
+	if manager, ok := d.ohm.(*managedManager); ok {
+		return manager.getManagedHandler(tag)
+	}
+	return d.ohm.GetHandler(tag)
+}
+
 func (d *routeDispatcher) pickRoute(ctx routing.Context) (routing.Route, outbound.Handler, error) {
 	if d.picker != nil {
 		return d.picker.PickRouteAndHandler(ctx)
@@ -427,7 +434,7 @@ func (d *routeDispatcher) pickRoute(ctx routing.Context) (routing.Route, outboun
 	if err != nil {
 		return nil, nil, err
 	}
-	return route, d.ohm.GetHandler(route.GetOutboundTag()), nil
+	return route, d.getHandler(route.GetOutboundTag()), nil
 }
 
 func (d *routeDispatcher) routedDispatch(ctx context.Context, link *transport.Link, destination net.Destination) {
@@ -441,7 +448,7 @@ func (d *routeDispatcher) routedDispatch(ctx context.Context, link *transport.Li
 	isPickRoute := 0
 	if forcedOutboundTag := session.GetForcedOutboundTagFromContext(ctx); forcedOutboundTag != "" {
 		ctx = session.SetForcedOutboundTagToContext(ctx, "")
-		if h := d.ohm.GetHandler(forcedOutboundTag); h != nil {
+		if h := d.getHandler(forcedOutboundTag); h != nil {
 			isPickRoute = 1
 			errors.LogInfo(ctx, "taking platform initialized detour [", forcedOutboundTag, "] for [", destination, "]")
 			handler = h

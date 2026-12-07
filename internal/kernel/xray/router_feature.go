@@ -160,6 +160,9 @@ func (r *reloadableRouter) PickRouteAndHandler(ctx routing.Context) (routing.Rou
 	}
 	// Preserve native dynamic tags that first became available during
 	// matching. A missing tag must still fail closed in the dispatcher.
+	if manager, ok := r.outbounds.(*managedManager); ok {
+		return route, manager.getManagedHandler(tag), nil
+	}
 	return route, r.outbounds.GetHandler(tag), nil
 }
 

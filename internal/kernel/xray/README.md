@@ -141,3 +141,12 @@ repeated normal reload, using the same runtime application path as the agent.
 
 Firewall detection evidence is not produced for Hysteria inbounds; their transport rejects unauthenticated handshakes before the observation wrapper could classify them.
 
+`auxiliary.go` and `bridge.go` also admit unauthenticated streams carrying a
+declared reverse-bridge tag (`ReverseBridgeTags`, empty email) from VLESS reverse
+outbounds or native reverse bridges, keeping panel-managed reverse terminals free
+of dummy local utility listeners. `outbound_manager.go` preserves the
+`managedOutbound` accounting wrapper for dispatched reverse traffic while
+returning the unwrapped `*vless/inbound.Reverse` from `GetHandler` so additional
+workers and terminal reconnects succeed across live entry reloads (`reverse_reconnect_test.go`).
+`outbound_validation.go` bounds configuration outbound validation at 4096 handlers.
+

@@ -233,6 +233,7 @@ func compiledRuntime(p *Prepared) (*core.Config, error) {
 func (r *Runtime) startCompiled(ctx context.Context, p *Prepared, compiled *core.Config) error {
 	bridge := &integration{Registry: r.registry, Observe: r.observe}
 	bridge.setAuxiliary(p.Auxiliary)
+	bridge.setReverseBridges(p.ReverseBridges)
 	bridge.BanNanos.Store(int64(p.Source.BanDuration()))
 	child, cancel := context.WithCancel(context.WithValue(ctx, bridgeKey{}, bridge))
 	inst, err := core.NewWithContext(child, compiled)

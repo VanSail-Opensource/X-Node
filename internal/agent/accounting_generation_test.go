@@ -52,7 +52,16 @@ func TestCaptureRestoredPeriodUsesFreshCounterGeneration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if batch == nil || len(batch.Samples) != 1 || batch.Samples[0].UploadBytes != 10+fresh || batch.Traffic[user.ID][0] != 10+fresh {
+			if batch == nil {
+				t.Fatal("restored period lost all bytes")
+			}
+			// Samples are bucketed by wall-clock minute, so a run that crosses a
+			// minute boundary legitimately produces more than one sample.
+			var sampled uint64
+			for _, sample := range batch.Samples {
+				sampled += sample.UploadBytes
+			}
+			if len(batch.Samples) == 0 || sampled != 10+fresh || batch.Traffic[user.ID][0] != 10+fresh {
 				t.Fatalf("restored period lost or replayed bytes: %+v", batch)
 			}
 		})

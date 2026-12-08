@@ -117,3 +117,8 @@ Epochs and canonical exact IPs validate before mutation; generations are decimal
 strings and batches contain at most 256 unique addresses. Expired in-flight
 grants are harmless no-ops. `automatic_leases_test.go` protects precision, public
 address scope, conflict inputs and capacity bounds.
+
+`ReverseBridgeTags` extracts native VLESS reverse-outbound and top-level
+reverse-bridge tags from `Config.Xray` so managed user validation and runtime
+bridge passthrough reject overlap with user-bound inbounds cleanly without
+requiring local utility sockets.

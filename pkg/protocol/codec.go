@@ -34,6 +34,9 @@ func ValidateMemberOutbounds(raw json.RawMessage, tags []string) error {
 func AuxiliaryInboundTags(raw json.RawMessage) ([]string, error) {
 	return wire.AuxiliaryInboundTags(raw)
 }
+func ReverseBridgeTags(raw json.RawMessage) ([]string, error) {
+	return wire.ReverseBridgeTags(raw)
+}
 func Clone[T any](value T) T                   { return wire.Clone(value) }
 func CommandNames() []string                   { return append([]string(nil), wire.CommandNames...) }
 func CommandTimeout(name string) time.Duration { return wire.CommandTimeout(name) }

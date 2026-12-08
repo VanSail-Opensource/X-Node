@@ -7,8 +7,10 @@ import (
 	"sort"
 )
 
+const maxValidationOutbounds = 4096
+
 func validateOutbounds(outs []any) error {
-	if len(outs) > 256 {
+	if len(outs) > maxValidationOutbounds {
 		return errors.New("too many outbounds")
 	}
 	edges := map[string][]string{}

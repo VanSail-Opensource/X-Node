@@ -21,12 +21,13 @@ import (
 type bridgeKey struct{}
 type leaseKey struct{}
 type integration struct {
-	Observe     func(InboundObservation)
-	Registry    *sessions.Registry
-	BanNanos    atomic.Int64
-	stopping    atomic.Bool
-	Auxiliary   atomic.Pointer[map[string]bool]
-	inboundGate atomic.Pointer[inboundGate]
+	Observe        func(InboundObservation)
+	Registry       *sessions.Registry
+	BanNanos       atomic.Int64
+	stopping       atomic.Bool
+	Auxiliary      atomic.Pointer[map[string]bool]
+	ReverseBridges atomic.Pointer[map[string]bool]
+	inboundGate    atomic.Pointer[inboundGate]
 }
 type managedOutbound struct {
 	outbound.Handler
@@ -56,8 +57,8 @@ func (h *managedOutbound) Dispatch(ctx context.Context, link *transport.Link) {
 		return
 	}
 	si := session.InboundFromContext(ctx)
-	// Native forwarding attaches a level-only MemoryUser with an empty email.
-	if si == nil || si.Tag == coreDNSTag || (si.User == nil || si.User.Email == "") && h.bridge.auxiliaryAllowed(si.Tag) {
+	// Native forwarding and VLESS/native reverse bridges admit streams with an empty email.
+	if si == nil || si.Tag == coreDNSTag || (si.User == nil || si.User.Email == "") && (h.bridge.auxiliaryAllowed(si.Tag) || h.bridge.reverseAllowed(si.Tag)) {
 		h.Handler.Dispatch(ctx, link)
 		return
 	}

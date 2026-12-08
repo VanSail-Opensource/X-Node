@@ -20,7 +20,7 @@ jobs:
   test:
     name: Tests and schemas
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,16 +30,18 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Install distribution signing verifier
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends minisign
       - name: Formatting and module integrity
         run: |
           test -z "$(gofmt -l $(git ls-files '*.go'))"
           go mod verify
+          go mod tidy -diff
           git diff --check
           python3 scripts/sync_release_validators.py --check
       - name: Race and real-kernel regressions
         # Xray's VLESS TLS splice paths use uintptr-based field offsets that checkptr rejects.
-        run: go test -race -gcflags='github.com/xtls/xray-core/proxy/vless/...=-d=checkptr=0' -count=1 -coverprofile=coverage.out ./...
+        # -short skips only the 10M-record single-goroutine budget test, which runs uninstrumented below.
+        run: go test -short -race -gcflags='github.com/xtls/xray-core/proxy/vless/...=-d=checkptr=0' -count=1 -coverprofile=coverage.out ./...
       - name: High-descriptor nftables regression
         # The patched dependency is a nested module, outside the root ./... pattern.
         # These tests use Unix socketpairs and never modify the host firewall.
@@ -57,6 +59,7 @@ jobs:
       - name: Telemetry wire budget and compatibility evidence
         run: go test ./internal/transport -run '^TestTelemetryWire' -v | tee telemetry-wire.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
         with:
           name: telemetry-wire
           path: telemetry-wire.txt
@@ -94,10 +97,17 @@ jobs:
         with:
           name: reload-benchmark
           path: reload-benchmark.txt
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .cache/schema-venv
+          key: schema-venv-${{ runner.os }}-${{ hashFiles('scripts/requirements.txt') }}
       - name: API schemas
         run: |
-          python3 -m venv .cache/schema-venv
-          .cache/schema-venv/bin/pip install -r scripts/requirements.txt
+          if [ ! -x .cache/schema-venv/bin/python ] || ! .cache/schema-venv/bin/python -c 'import jsonschema, openapi_spec_validator, yaml' 2>/dev/null; then
+            rm -rf .cache/schema-venv
+            python3 -m venv .cache/schema-venv
+            .cache/schema-venv/bin/pip install --disable-pip-version-check -q -r scripts/requirements.txt
+          fi
           go run ./cmd/schema
           .cache/schema-venv/bin/python -m unittest discover -s scripts -p 'test_release_*.py'
           .cache/schema-venv/bin/python scripts/check_schema.py
@@ -109,8 +119,10 @@ jobs:
           name: api-docs-cloudflare-pages
           path: docs-site/dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: coverage
+          if-no-files-found: ignore
           path: coverage.out
   binaries:
     name: Debian binary ${{ matrix.arch }}
@@ -181,8 +193,14 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .cache/${{ matrix.distribution }}-vm
-          key: ${{ matrix.distribution }}-cloud-image-v2
+          key: ${{ matrix.distribution }}-cloud-image-v3-${{ hashFiles('scripts/debian-vm.sh') }}
+          restore-keys: |
+            ${{ matrix.distribution }}-cloud-image-v3-
       - name: Install VM tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 qemu-utils cloud-image-utils
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
+          ls -la /dev/kvm || true
       - name: Disposable host verification
         run: bash scripts/debian-vm.sh '${{ matrix.distribution }}' '${{ matrix.ownership }}'

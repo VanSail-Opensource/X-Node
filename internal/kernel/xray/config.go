@@ -16,19 +16,20 @@ import (
 )
 
 type Prepared struct {
-	Source      protocol.Config
-	Native      map[string]any
-	Core        *core.Config
-	Inbounds    map[string]*core.InboundHandlerConfig
-	InboundBase map[string]string
-	Epochs      map[string]string
-	Auxiliary   map[string]bool
-	Outbounds   map[string]*core.OutboundHandlerConfig
-	Router      *router.Config
-	StaticHash  [32]byte
-	Keys        map[string][32]byte
-	Counts      BuildCounts
-	ruleKeys    [][32]byte // ordered with Router.Rule
+	Source         protocol.Config
+	Native         map[string]any
+	Core           *core.Config
+	Inbounds       map[string]*core.InboundHandlerConfig
+	InboundBase    map[string]string
+	Epochs         map[string]string
+	Auxiliary      map[string]bool
+	ReverseBridges map[string]bool
+	Outbounds      map[string]*core.OutboundHandlerConfig
+	Router         *router.Config
+	StaticHash     [32]byte
+	Keys           map[string][32]byte
+	Counts         BuildCounts
+	ruleKeys       [][32]byte // ordered with Router.Rule
 }
 
 func Prepare(c protocol.Config) (*Prepared, error) {
@@ -49,9 +50,17 @@ func PrepareCached(c protocol.Config, previous *Prepared) (*Prepared, error) {
 	for _, tag := range tags {
 		auxiliary[tag] = true
 	}
+	reverseTags, err := protocol.ReverseBridgeTags(c.Xray)
+	if err != nil {
+		return nil, err
+	}
+	reverseBridges := map[string]bool{}
+	for _, tag := range reverseTags {
+		reverseBridges[tag] = true
+	}
 	for _, user := range c.Users {
 		for _, tag := range user.InboundTags {
-			if auxiliary[tag] {
+			if auxiliary[tag] || reverseBridges[tag] {
 				return nil, errors.New("managed users cannot bind auxiliary listeners")
 			}
 		}
@@ -98,7 +107,7 @@ func PrepareCached(c protocol.Config, previous *Prepared) (*Prepared, error) {
 	if err := renderGlobals(c, root); err != nil {
 		return nil, err
 	}
-	p := &Prepared{Source: protocol.Clone(c), Native: root, InboundBase: base, Epochs: epochs, Auxiliary: auxiliary, Keys: map[string][32]byte{}}
+	p := &Prepared{Source: protocol.Clone(c), Native: root, InboundBase: base, Epochs: epochs, Auxiliary: auxiliary, ReverseBridges: reverseBridges, Keys: map[string][32]byte{}}
 	for _, raw := range inbounds {
 		in := raw.(map[string]any)
 		tag := in["tag"].(string)

@@ -27,7 +27,7 @@ var profiles = map[string]Profile{
 		TTL:           128,
 		MSSv4:         1460,
 		MSSv6:         1440,
-		WindowClamp:   0, // rely on tcp_rmem auto-tuning for wscale=8
+		WindowClamp:   8 << 20, // clamps >=8 MiB hosts to wscale=8
 		DisableTFO:    true,
 		DisableTSText: true,
 		JA4TReference: "64240_2-1-3-1-1-4_1460_8",
@@ -38,7 +38,7 @@ var profiles = map[string]Profile{
 		TTL:           64,
 		MSSv4:         1460,
 		MSSv6:         1440,
-		WindowClamp:   4 << 20, // <= 4 MiB clamps wscale to 6
+		WindowClamp:   2 << 20, // clamps to wscale=6 (verified live on Linux 7.2)
 		DisableTFO:    true,
 		ZeroIPv4ID:    true,
 		JA4TReference: "65535_2-1-3-1-1-8-4-0-0_1460_6",
@@ -49,7 +49,7 @@ var profiles = map[string]Profile{
 		TTL:           64,
 		MSSv4:         1360,
 		MSSv6:         1220,
-		WindowClamp:   0, // wscale=8
+		WindowClamp:   8 << 20, // clamps >=8 MiB hosts to wscale=8
 		DisableTFO:    true,
 		JA4TReference: "65535_2-4-8-1-3_1360_8",
 	},

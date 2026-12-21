@@ -39,10 +39,11 @@ func appendBuiltinOutbounds(outs []any, warp *protocol.WarpConfig) []any {
 			addresses = []string{"172.16.0.2/32"}
 		}
 		settings := map[string]any{
-			"secretKey": warp.SecretKey,
-			"address":   addresses,
-			"peers":     []any{peer},
-			"mtu":       mtu,
+			"noKernelTun": true,
+			"secretKey":   warp.SecretKey,
+			"address":     addresses,
+			"peers":       []any{peer},
+			"mtu":         mtu,
 		}
 		if len(warp.Reserved) == 3 {
 			settings["reserved"] = warp.Reserved

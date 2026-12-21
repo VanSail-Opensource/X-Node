@@ -9,6 +9,7 @@ replace github.com/google/nftables => ./third_party/nftables
 require (
 	aead.dev/minisign v0.3.0
 	github.com/caddyserver/certmagic v0.25.6
+	github.com/cilium/ebpf v0.22.0
 	github.com/google/nftables v0.3.1-0.20260430172505-f9b52ed2ba65
 	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4
 	github.com/klauspost/compress v1.20.5

@@ -1,3 +1,24 @@
+# X-Node v2.0.41
+
+Enables kernel-plane L2 eBPF `tcx/egress` TCP/IP fingerprint rewriting and
+switches the built-in `_xnode_warp` WireGuard outbound to Xray's userspace
+stack:
+
+- Compiles and embeds `internal/netfp/tcx_fingerprint.o` via pure-Go
+  `github.com/cilium/ebpf`, attaching `tcx/egress` links automatically to all
+  active Ethernet interfaces (`ARPHRD_ETHER`) on Linux 6.6+ kernels and
+  reporting `feature_states.tcx_fingerprint.mode = "on"` only when attached
+  (with graceful fallback to `user_space_only` on unsupported hosts).
+- Fixes `tcx_fingerprint.c` IPv4 `ttl+protocol` checksum word handling,
+  option-resize L4 checksum updates using compile-time-sized `bpf_csum_diff`
+  (preserving valid checksums for both `CHECKSUM_PARTIAL` and `CHECKSUM_NONE`),
+  and real `TSval`/`TSecr` preservation for `macos` and `android_cellular`.
+- Calibrates `TCP_WINDOW_CLAMP` targets (`2 MiB` for `macos` `wscale=6`,
+  `8 MiB` for `win11` and `android_cellular` `wscale=8`).
+- Sets `"noKernelTun": true` on the built-in `_xnode_warp` WireGuard outbound
+  so Xray uses its embedded gVisor TCP/IP stack instead of creating a kernel
+  `wg0` TUN interface that can conflict with host firewall/routing rules.
+
 # X-Node v2.0.40
 
 Fixes `eim-nat-socket-mark` nftables byte order on little-endian Linux hosts:

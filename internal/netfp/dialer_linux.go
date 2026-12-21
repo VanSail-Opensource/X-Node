@@ -68,12 +68,3 @@ func ApplySocketOptions(network string, c syscall.RawConn, profileName string, e
 	}
 	return sockErr
 }
-
-// RuntimeState returns the current L1/L2 fingerprint feature status.
-// L2 tcx bytecode requires clang/bpf2go compilation on Linux 6.12+ hosts.
-func RuntimeState() protocol.FeatureRuntimeState {
-	return protocol.FeatureRuntimeState{
-		Mode:   "user_space_only",
-		Reason: "tcx_bytecode_not_embedded",
-	}
-}

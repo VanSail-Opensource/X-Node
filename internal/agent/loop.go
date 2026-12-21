@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/VanSail-Opensource/X-Node/internal/monitor"
+	"github.com/VanSail-Opensource/X-Node/internal/netfp"
 	"github.com/VanSail-Opensource/X-Node/internal/nlog"
 	"github.com/VanSail-Opensource/X-Node/internal/protocol"
 )
@@ -38,6 +39,10 @@ func (a *Agent) Run(ctx context.Context) error {
 	}
 	child, cancel := context.WithCancel(ctx)
 	defer cancel()
+	if err := netfp.StartTCX(child); err != nil {
+		nlog.Core().Warn("TCX fingerprint unavailable", "err", err)
+	}
+	defer netfp.StopTCX()
 	stopHourly := a.runHourly(child)
 	defer stopHourly()
 	status, err := a.listenStatus(child)

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 	"path/filepath"
 	"slices"
 	"time"
@@ -19,10 +20,14 @@ import (
 func (a *Agent) ensureAssets(ctx context.Context, c protocol.Config, p geodata.Policy, refresh bool) (string, error) {
 	a.geoMu.Lock()
 	defer a.geoMu.Unlock()
-	return prepareAssets(ctx, filepath.Join(a.Dir, "geodata"), c, p, refresh)
+	return prepareAssetsWithClient(ctx, filepath.Join(a.Dir, "geodata"), c, p, refresh, a.assetClientOverride)
 }
 
 func prepareAssets(ctx context.Context, dir string, c protocol.Config, p geodata.Policy, refresh bool) (string, error) {
+	return prepareAssetsWithClient(ctx, dir, c, p, refresh, nil)
+}
+
+func prepareAssetsWithClient(ctx context.Context, dir string, c protocol.Config, p geodata.Policy, refresh bool, override *http.Client) (string, error) {
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
@@ -46,6 +51,9 @@ func prepareAssets(ctx context.Context, dir string, c protocol.Config, p geodata
 	}
 	client, closeClient := lazyAssetClient(ctx, c, p)
 	defer closeClient()
+	if override != nil && p.Outbound == "" {
+		client = override
+	}
 	return geodata.Prepare(ctx, dir, p, c.AssetHashes, client, refresh)
 }
 func (a *Agent) scheduleUtilities(ctx context.Context, now time.Time) {

@@ -125,16 +125,16 @@ func (h *managedOutbound) Dispatch(ctx context.Context, link *transport.Link) {
 	defer stop()
 	started := time.Now()
 	var upCounter, downCounter atomic.Uint64
-	// Preserve native splice(2) for direct non-hourly flows; only disable raw splice for hourly byte-grant enforcement.
+	// Disable raw socket splice so Vision/REALITY flows traverse meterReader/meterWriter for exact byte accounting.
+	copied := *si
+	copied.CanSpliceCopy = 3
+	copied.Conn = nil
+	child = session.ContextWithInbound(child, &copied)
 	wrapped := &transport.Link{Reader: &meterReader{Reader: link.Reader, lease: lease, total: &upCounter}, Writer: &meterWriter{Writer: link.Writer, lease: lease, total: &downCounter}}
 	if flow, hourlyMode := lease.HourlyFlow(); hourlyMode {
 		if flow == nil {
 			return
 		}
-		copied := *si
-		copied.CanSpliceCopy = 3
-		copied.Conn = nil
-		child = session.ContextWithInbound(child, &copied)
 		reader := &hourlyReader{Reader: link.Reader, ctx: child, cancel: cancel, lease: lease, acquire: hourlyAcquirer(flow), datagram: lease.Info.Network == "udp"}
 		writer := &hourlyWriter{Writer: link.Writer, ctx: child, cancel: cancel, lease: lease, acquire: hourlyAcquirer(flow), datagram: lease.Info.Network == "udp"}
 		defer reader.releasePending()

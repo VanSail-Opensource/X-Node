@@ -3,6 +3,7 @@ package agent
 
 import (
 	"context"
+	"net/http"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -103,6 +104,7 @@ type Agent struct {
 	firewallInitialized bool
 	geoCandidate        string
 	geoCandidateKey     string
+	assetClientOverride *http.Client // test-only transport override; nil keeps httpguard PublicDialer active in production
 	geoMu               sync.Mutex
 	dnsMu               utilityLock
 	utilityCancel       context.CancelFunc

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -70,7 +71,12 @@ func TestScheduledAssetDownloadDoesNotHoldNativeActivationLock(t *testing.T) {
 			accepted <- connection
 		}
 	}()
-	a := &Agent{Dir: t.TempDir(), geoCandidate: "serving-candidate", geoCandidateKey: "serving-key"}
+	a := &Agent{
+		Dir:                 t.TempDir(),
+		geoCandidate:        "serving-candidate",
+		geoCandidateKey:     "serving-key",
+		assetClientOverride: &http.Client{Transport: &http.Transport{}},
+	}
 	policy := geodata.Policy{Assets: []geodata.Asset{{URL: "https://" + listener.Addr().String() + "/geosite.dat", File: "geosite.dat"}}}
 	a.scheduleGeodata(policy)
 	ctx, cancel := context.WithCancel(context.Background())

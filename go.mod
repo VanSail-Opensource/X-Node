@@ -1,6 +1,6 @@
 module github.com/VanSail-Opensource/X-Node
 
-go 1.27.4
+go 1.27.5
 
 // Preserve the pinned upstream module with the high-descriptor readiness fix.
 // See third_party/nftables/UPSTREAM.md for provenance and removal criteria.

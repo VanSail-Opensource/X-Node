@@ -86,7 +86,7 @@ func (a *Agent) stageGeodataRefresh(ctx context.Context, config protocol.Config,
 		return err
 	}
 	defer os.RemoveAll(stage)
-	target, err := prepareAssets(ctx, stage, config, policy, true)
+	target, err := prepareAssetsWithClient(ctx, stage, config, policy, true, a.assetClientOverride)
 	if err == nil {
 		if err = a.nativeMu.LockContext(ctx); err == nil {
 			if target, err = geodata.AdoptPrepared(dir, target); err == nil {

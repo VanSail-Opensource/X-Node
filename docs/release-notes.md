@@ -1,3 +1,12 @@
+# X-Node v2.0.40
+
+Fixes `eim-nat-socket-mark` nftables byte order on little-endian Linux hosts:
+
+- Encodes `protocol.FwmarkEIMNAT` (`0x10000000`) with
+  `binaryutil.NativeEndian.PutUint32` instead of big-endian bytes in the
+  `nftables` `socket mark` bitwise/compare expression, matching the host-order
+  `SO_MARK` set on EIM-NAT UDP sockets instead of `0x00000010`.
+
 # X-Node v2.0.39
 
 Fixes cross-restart traffic batch deduplication, EIM-NAT firewall/status wiring,

@@ -4,6 +4,7 @@ package firewall
 
 import (
 	"github.com/VanSail-Opensource/X-Node/internal/protocol"
+	"github.com/google/nftables/binaryutil"
 	"github.com/google/nftables/expr"
 	"golang.org/x/sys/unix"
 )
@@ -22,18 +23,16 @@ func (g *Guard) EIMNATState(enabled bool) protocol.FeatureRuntimeState {
 
 // addUserEIFMarkRule emits an input rule allowing UDP replies only for sockets
 // tagged with fwmark Bit 28 (0x10000000) so non-EIM users remain strictly filtered.
+// nftables socket mark expressions use host byte order (same as skb->mark).
 func (b *policyPlan) addUserEIFMarkRule() {
+	mark := binaryutil.NativeEndian.PutUint32(protocol.FwmarkEIMNAT)
 	b.add("input", "eim-nat-socket-mark",
 		l4(unix.IPPROTO_UDP),
 		expressions{
 			&expr.Socket{Key: expr.SocketKeyMark, Register: 1},
-			&expr.Bitwise{SourceRegister: 1, DestRegister: 1, Len: 4, Mask: be32(protocol.FwmarkEIMNAT), Xor: be32(0)},
-			&expr.Cmp{Op: expr.CmpOpEq, Register: 1, Data: be32(protocol.FwmarkEIMNAT)},
+			&expr.Bitwise{SourceRegister: 1, DestRegister: 1, Len: 4, Mask: mark, Xor: make([]byte, 4)},
+			&expr.Cmp{Op: expr.CmpOpEq, Register: 1, Data: mark},
 		},
 		accept(),
 	)
-}
-
-func be32(v uint32) []byte {
-	return []byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}
 }

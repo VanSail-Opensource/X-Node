@@ -71,8 +71,8 @@ func (m *memoryTraffic) seal(agent string) error {
 		return errors.New("traffic sequence exhausted")
 	}
 	m.sequence++
-	batchID := fmt.Sprintf("%s:%d", agent, m.sequence)
-	batch := &Batch{ID: fmt.Sprintf("%s:%s:%d", agent, m.stream, m.sequence), BatchID: batchID, StreamID: m.stream,
+	batchID := fmt.Sprintf("%s:%s:%d", agent, m.stream, m.sequence)
+	batch := &Batch{ID: batchID, BatchID: batchID, StreamID: m.stream,
 		Traffic: m.totals, DroppedSamples: m.dropped, DroppedHourlySamples: m.droppedHourly}
 	keys := make([]string, 0, len(m.samples))
 	for key := range m.samples {

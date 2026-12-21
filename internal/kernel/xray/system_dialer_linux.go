@@ -30,7 +30,7 @@ func (d *xnodeSystemDialer) Dial(ctx context.Context, src net.Address, dest net.
 	if lease != nil {
 		profile, eimNAT = lease.SocketOptions()
 	}
-	if profile == "" && !eimNAT {
+	if (profile == "" || profile == "off") && !eimNAT {
 		conn, err := d.fallback.Dial(ctx, src, dest, sockopt)
 		recordDialResult(ctx, err)
 		return conn, err

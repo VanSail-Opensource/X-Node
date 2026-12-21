@@ -1,3 +1,13 @@
+# X-Node v2.0.39
+
+Fixes cross-restart traffic batch deduplication and default dialer overhead:
+
+- Includes `stream_id` in `TrafficReport.BatchID` (`<agent>:<stream>:<sequence>`)
+  so sequence resets after agent restart never collide with prior boot records
+  in external batch deduplication stores.
+- Bypasses the custom Linux outbound socket dialer when `fingerprint_profile` is
+  `"off"` (the normalized panel default) and `eim_nat_enabled` is false.
+
 # X-Node v2.0.37
 
 Fixes behavioral abuse metering and outbound enforcement accuracy:

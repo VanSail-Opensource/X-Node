@@ -46,4 +46,10 @@ func TestProfilesNormalAndCellular(t *testing.T) {
 	if _, ok := Lookup(protocol.FingerprintOff); ok {
 		t.Fatal("off profile should not lookup")
 	}
+	if osName, cell := protocol.SplitFingerprintProfile(protocol.FingerprintIOSCellular); osName != protocol.FingerprintIOS || !cell {
+		t.Fatalf("unexpected split for ios_cellular: %q %v", osName, cell)
+	}
+	if osName, cell := protocol.SplitFingerprintProfile(protocol.FingerprintAndroid); osName != protocol.FingerprintAndroid || cell {
+		t.Fatalf("unexpected split for android: %q %v", osName, cell)
+	}
 }

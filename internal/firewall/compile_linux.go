@@ -118,6 +118,7 @@ func (b *policyPlan) input() {
 	b.add("input", "icmp-redirect", icmp(false, 5), b.eventDrop("icmp_probe"))
 	b.add("input", "icmpv6-redirect", icmp(true, 137), b.eventDrop("icmp_probe"))
 	b.add("input", "outbound-reply", direction(true, false), ctState(6, false), counter("outbound_replies"), accept())
+	b.addUserEIFMarkRule()
 	b.add("input", "invalid", ctState(expr.CtStateBitINVALID|expr.CtStateBitUNTRACKED, false), b.eventDrop("invalid_packet"))
 	for i, bits := range []byte{3, 6, 5} {
 		b.add("input", fmt.Sprintf("invalid-flags-%d", i), flags(bits, bits, false), b.eventDrop("invalid_packet"))

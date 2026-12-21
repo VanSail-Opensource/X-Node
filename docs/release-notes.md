@@ -1,10 +1,16 @@
 # X-Node v2.0.39
 
-Fixes cross-restart traffic batch deduplication and default dialer overhead:
+Fixes cross-restart traffic batch deduplication, EIM-NAT firewall/status wiring,
+and default dialer overhead:
 
 - Includes `stream_id` in `TrafficReport.BatchID` (`<agent>:<stream>:<sequence>`)
   so sequence resets after agent restart never collide with prior boot records
   in external batch deduplication stores.
+- Wires the fail-closed `eim-nat-socket-mark` (`0x10000000`) nftables input
+  rule into the policy input chain so UDP replies reach per-user EIM-NAT sockets
+  while keeping unmarked sockets strictly filtered.
+- Reports `feature_states.eim_nat` as `"on"` when per-user `eim_nat_enabled` is
+  configured and the kernel firewall guard is ready.
 - Bypasses the custom Linux outbound socket dialer when `fingerprint_profile` is
   `"off"` (the normalized panel default) and `eim_nat_enabled` is false.
 

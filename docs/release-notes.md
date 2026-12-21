@@ -1,3 +1,25 @@
+# X-Node v2.0.36
+
+Adds X-Node v3.3 telemetry compaction (`compact-v2` keyframes and deltas),
+adaptive kernel pressure management (conntrack, file descriptor, and PSI memory),
+the behavioral abuse scoring engine with Tier 0-4 enforcement and drift circuit
+breaking, durable append-only WAL state buffering, built-in WARP and exit
+primitives, dynamic `GOMEMLIMIT` sizing, and Go 1.27.5 security updates.
+
+Calibrates `DefaultAbusePolicy` from production fleet telemetry: raises
+`upload_ratio`, `unique_ip`, `unique_port`, `dial_fail_ratio`, `conn_rate`,
+`active_conns`, and `min_sample_attempts` thresholds to avoid false positives on
+legitimate heavy-upload and multi-port workloads, extends Tier 2-4 escalation
+hold durations, and lowers `drift_min_users` from 50 to 12 with `drift_ratio`
+set to 0.15 so smaller active nodes retain effective drift protection. Low-memory
+hosts (`<= 1280 MiB`) apply a 45% soft Go memory limit to preserve headroom for
+kernel networking and `nftables`.
+
+Disables raw splice on metered flows so accounting remains exact across TLS,
+Vision, XHTTP, and REALITY paths, keeps `x-node.service` root-compatible, and
+preserves backward fallback to `telemetry.report` when connected to older
+masters.
+
 # X-Node v2.0.35
 
 Fixes VLESS reverse-proxy portal reconnections and multi-worker scaling on entry

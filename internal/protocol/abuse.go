@@ -88,38 +88,38 @@ func DefaultAbusePolicy() AbusePolicy {
 		PolicyVersion:       1,
 		WindowSeconds:       60,
 		EvalIntervalSeconds: 5,
-		MinSampleAttempts:   30,
+		MinSampleAttempts:   40,
 		Intercept:           -4.20,
 		HalfLifeUpSeconds:   6,
 		HalfLifeDownSeconds: 27,
 		Features: [8]AbuseFeatureParam{
-			{Threshold: math.Log(41), Scale: 0.80, Weight: 0.95},  // 0: unique_ip
-			{Threshold: math.Log(16), Scale: 0.70, Weight: 1.10},  // 1: unique_port
+			{Threshold: math.Log(51), Scale: 0.80, Weight: 0.95},  // 0: unique_ip
+			{Threshold: math.Log(21), Scale: 0.70, Weight: 1.10},  // 1: unique_port
 			{Threshold: 0.55, Scale: 0.15, Weight: 0.85},          // 2: short_conn_ratio
-			{Threshold: 0.25, Scale: 0.15, Weight: 1.20},          // 3: dial_fail_ratio
+			{Threshold: 0.35, Scale: 0.15, Weight: 1.15},          // 3: dial_fail_ratio
 			{Threshold: 0.40, Scale: 0.20, Weight: 0.65},          // 4: nosni_ratio
-			{Threshold: math.Log(9), Scale: 0.70, Weight: 0.80},   // 5: conn_rate
-			{Threshold: math.Log(121), Scale: 0.80, Weight: 0.50}, // 6: active_conns
-			{Threshold: 0.75, Scale: 0.10, Weight: 0.60},          // 7: upload_ratio
+			{Threshold: math.Log(13), Scale: 0.70, Weight: 0.80},  // 5: conn_rate
+			{Threshold: math.Log(161), Scale: 0.80, Weight: 0.50}, // 6: active_conns
+			{Threshold: 0.88, Scale: 0.08, Weight: 0.40},          // 7: upload_ratio
 		},
 		Interactions: AbuseInteractions{IPShort: 0.65, PortFail: 0.85, NoSNIRate: 0.55},
 		Thresholds: AbuseTierThresholds{
-			Tier1Up: 0.35, Tier1Down: 0.20,
-			Tier2Up: 0.60, Tier2Down: 0.30,
-			Tier3Up: 0.80, Tier3Down: 0.25,
-			Tier4Up: 0.92,
+			Tier1Up: 0.40, Tier1Down: 0.22,
+			Tier2Up: 0.68, Tier2Down: 0.35,
+			Tier3Up: 0.85, Tier3Down: 0.30,
+			Tier4Up: 0.94,
 		},
 		Durations: AbuseTierDurations{
 			Tier1UpSeconds: 15, Tier1DownSeconds: 300,
-			Tier2UpSeconds: 15, Tier2DownSeconds: 600,
-			Tier3UpSeconds: 10, Tier3DownSeconds: 1800,
-			Tier4UpSeconds: 10, Tier4BanSeconds: 3600,
+			Tier2UpSeconds: 30, Tier2DownSeconds: 600,
+			Tier3UpSeconds: 20, Tier3DownSeconds: 1800,
+			Tier4UpSeconds: 20, Tier4BanSeconds: 3600,
 		},
 		P2PMode:           P2PModeAllow,
 		IsolationOutbound: BuiltinWarpOutboundTag,
 		BlockSMTPPort:     true,
-		DriftMinUsers:     50,
-		DriftRatio:        0.05,
+		DriftMinUsers:     12,
+		DriftRatio:        0.15,
 	}
 }
 

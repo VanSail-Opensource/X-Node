@@ -25,7 +25,12 @@ func ApplyDynamicMemoryLimit() int64 {
 	if base <= 0 {
 		return 0
 	}
-	limit := (base * 52) / 100
+	pct := int64(52)
+	if base <= 1280<<20 {
+		// Leave extra headroom for OS, nftables, and monitoring on ~1 GiB zero-swap hosts.
+		pct = 45
+	}
+	limit := (base * pct) / 100
 	if limit < 64<<20 {
 		limit = 64 << 20
 	}

@@ -191,6 +191,7 @@ func (r *Registry) ExpireBans(now time.Time) []int {
 	return ids
 }
 func (r *Registry) Counters() state.Traffic {
+	r.DrainAllCounters()
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	out := make(state.Traffic, len(r.users))

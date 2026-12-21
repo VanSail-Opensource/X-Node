@@ -14,7 +14,7 @@ func TestAllActionsAndConfigurationFieldsHaveConsumers(t *testing.T) {
 			t.Errorf("unclassified command %s", name)
 		}
 	}
-	fields := map[string]bool{"BlockedDomains": true, "Xray": true, "Users": true, "Providers": true, "Certificates": true, "InboundCertificates": true, "DDNS": true, "DNS": true, "Firewall": true, "BlockedPorts": true, "AssetHashes": true, "Updates": true, "Telemetry": true, "Torrent": true, "MemberOutbounds": true}
+	fields := map[string]bool{"BlockedDomains": true, "Xray": true, "Users": true, "Providers": true, "Certificates": true, "InboundCertificates": true, "DDNS": true, "DNS": true, "Firewall": true, "BlockedPorts": true, "AssetHashes": true, "Updates": true, "Telemetry": true, "Torrent": true, "MemberOutbounds": true, "Features": true, "AbusePolicy": true, "Warp": true, "EIMNAT": true}
 	typ := reflect.TypeOf(Config{})
 	for i := 0; i < typ.NumField(); i++ {
 		if !fields[typ.Field(i).Name] {

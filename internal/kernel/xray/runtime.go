@@ -25,6 +25,8 @@ var ErrReloadUnsupported = errors.New("configuration cannot be hot-reloaded")
 
 type Runtime struct {
 	observe        func(InboundObservation)
+	abuseObserve   abuseObserveFunc
+	abuseOverride  abuseOverrideFunc
 	mu             sync.Mutex
 	instance       *core.Instance
 	instanceCancel context.CancelFunc
@@ -234,6 +236,8 @@ func (r *Runtime) startCompiled(ctx context.Context, p *Prepared, compiled *core
 	bridge := &integration{Registry: r.registry, Observe: r.observe}
 	bridge.setAuxiliary(p.Auxiliary)
 	bridge.setReverseBridges(p.ReverseBridges)
+	bridge.AbuseObserve = r.abuseObserve
+	bridge.AbuseOverride = r.abuseOverride
 	bridge.BanNanos.Store(int64(p.Source.BanDuration()))
 	child, cancel := context.WithCancel(context.WithValue(ctx, bridgeKey{}, bridge))
 	inst, err := core.NewWithContext(child, compiled)

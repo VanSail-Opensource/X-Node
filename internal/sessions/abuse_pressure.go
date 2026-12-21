@@ -56,12 +56,20 @@ func (r *Registry) PressureLevel() int32 {
 	return r.pressureLevel.Load()
 }
 
-// DrainAllCounters pulls per-lease single-writer counters into user/accounting totals.
+// DrainAllCounters pulls per-lease single-writer counters into user/accounting totals,
+// including tracked leases that remain in flight after Close.
 func (r *Registry) DrainAllCounters() {
 	r.mu.RLock()
-	leases := make([]*Lease, 0, len(r.connections))
+	leases := make([]*Lease, 0, len(r.connections)+len(r.inflight))
+	seen := make(map[*Lease]bool, len(r.connections)+len(r.inflight))
 	for _, l := range r.connections {
+		seen[l] = true
 		leases = append(leases, l)
+	}
+	for _, l := range r.inflight {
+		if !seen[l] {
+			leases = append(leases, l)
+		}
 	}
 	r.mu.RUnlock()
 	for _, l := range leases {

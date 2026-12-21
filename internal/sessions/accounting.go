@@ -63,6 +63,7 @@ func (r *Registry) initializeAccounting(lease *Lease, tracked bool) {
 // Finish is called when the native outbound handler has completed all payload copying.
 func (l *Lease) Finish() {
 	l.finishOnce.Do(func() {
+		l.drain()
 		l.registry.mu.Lock()
 		delete(l.registry.inflight, l.Info.ID)
 		l.nativeFinished = true
@@ -83,6 +84,7 @@ func (l *Lease) Finish() {
 
 // AccountingCounters keeps old-period counters reachable until their leases and sampler finish.
 func (r *Registry) AccountingCounters() []AccountingCounter {
+	r.DrainAllCounters()
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	out := make([]AccountingCounter, 0, len(r.accounting))

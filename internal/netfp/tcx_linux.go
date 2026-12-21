@@ -5,7 +5,9 @@ package netfp
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	_ "embed"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net"
@@ -25,81 +27,126 @@ import (
 var tcxFingerprintELF []byte
 
 const (
-	tcxProgName = "xnode_tcx_fingerprint"
-	tcxMapStats = "fp_stats"
-	arpHdrEther = "1"
+	tcxProgName      = "xnode_tcx_fingerprint"
+	tcxFPIngressName = "xnode_tcx_fp_ingress"
+	tcxMapStats      = "fp_stats"
+	tcxMapConfig     = "fp_config"
+	arpHdrEther      = "1"
 )
 
+type fpConfigVal struct {
+	TSSalt uint32
+	Pad    uint32
+}
+
+// FingerprintStats holds cumulative counters from the tcx fingerprint programs.
+type FingerprintStats struct {
+	SYNRewritten     uint64
+	WSMismatch       uint64
+	PostSYNIPIDFixed uint64
+	PostSYNWinShaped uint64
+	TSValRewritten   uint64
+	TSecrRestored    uint64
+	PostSYNTTLFixed  uint64
+}
+
 type tcxManager struct {
-	mu       sync.Mutex
-	coll     *ebpf.Collection
-	prog     *ebpf.Program
-	statsMap *ebpf.Map
-	links    map[int]link.Link
-	ifNames  []string
-	reason   string
-	active   bool
+	mu          sync.Mutex
+	coll        *ebpf.Collection
+	egressProg  *ebpf.Program
+	ingressProg *ebpf.Program
+	statsMap    *ebpf.Map
+	fpLinks     map[int][]link.Link
+	ifNames     []string
+	reason      string
+	active      bool
 }
 
 var globalTCX tcxManager
 
-// LoadCollectionSpec validates and parses the embedded eBPF ELF bytecode.
+// LoadCollectionSpec validates and parses the embedded fingerprint eBPF ELF.
 func LoadCollectionSpec() (*ebpf.CollectionSpec, error) {
 	return ebpf.LoadCollectionSpecFromReader(bytes.NewReader(tcxFingerprintELF))
 }
 
-// StartTCX loads the embedded tcx_fingerprint.o program and attaches it to all
-// active Ethernet egress interfaces. If the host kernel lacks tcx support or
-// privileges, it fails gracefully and RuntimeState reports user_space_only.
+// StartTCX loads both embedded tcx programs (fingerprint egress+ingress and
+// dual-stack EIM-NAT egress+ingress) in deterministic composition order:
+//
+//	egress:  fingerprint -> eim_nat
+//	ingress: eim_nat -> fp_ingress
 func StartTCX(ctx context.Context) error {
+	_ = rlimit.RemoveMemlock()
+	// Best-effort window scale ceiling tune so win11/android reach wscale=8.
+	_, _, _ = EnsureWindowScale()
+
+	fpErr := startFingerprintTCX()
+	eimErr := startEIMTCX()
+
 	globalTCX.mu.Lock()
-	if globalTCX.active {
+	syncErr := syncAllTCXInterfacesLocked()
+	fpActive := len(globalTCX.fpLinks) > 0
+	globalTCX.mu.Unlock()
+
+	if fpActive && fpErr == nil {
+		globalTCX.mu.Lock()
+		globalTCX.reason = ""
 		globalTCX.mu.Unlock()
+	} else if !fpActive && fpErr == nil {
+		stopFingerprintTCX()
+		globalTCX.mu.Lock()
+		globalTCX.reason = "tcx_attach_failed"
+		globalTCX.mu.Unlock()
+		fpErr = syncErr
+	}
+
+	if ctx != nil && (fpActive || EIMTCXActive()) {
+		go watchTCXInterfaces(ctx)
+		go runEIMGC(ctx)
+	}
+	if fpErr != nil {
+		return fpErr
+	}
+	return eimErr
+}
+
+func startFingerprintTCX() error {
+	globalTCX.mu.Lock()
+	defer globalTCX.mu.Unlock()
+	if globalTCX.active {
 		return nil
 	}
-	_ = rlimit.RemoveMemlock()
 	spec, err := LoadCollectionSpec()
 	if err != nil {
 		globalTCX.reason = "tcx_spec_invalid"
-		globalTCX.mu.Unlock()
 		return fmt.Errorf("load tcx spec: %w", err)
 	}
 	coll, err := ebpf.NewCollectionWithOptions(spec, ebpf.CollectionOptions{})
 	if err != nil {
 		globalTCX.reason = "tcx_load_failed"
-		globalTCX.mu.Unlock()
 		return fmt.Errorf("load tcx collection: %w", err)
 	}
-	prog := coll.Programs[tcxProgName]
-	if prog == nil {
+	eg := coll.Programs[tcxProgName]
+	if eg == nil {
 		coll.Close()
 		globalTCX.reason = "tcx_program_missing"
-		globalTCX.mu.Unlock()
-		return errors.New("tcx program missing in embedded object")
+		return errors.New("tcx fingerprint program missing in embedded object")
+	}
+	if cfgMap := coll.Maps[tcxMapConfig]; cfgMap != nil {
+		var seed [4]byte
+		_, _ = rand.Read(seed[:])
+		salt := binary.LittleEndian.Uint32(seed[:])
+		if salt == 0 {
+			salt = 0x51a7b3c9
+		}
+		var k uint32
+		_ = cfgMap.Put(&k, &fpConfigVal{TSSalt: salt})
 	}
 	globalTCX.coll = coll
-	globalTCX.prog = prog
+	globalTCX.egressProg = eg
+	globalTCX.ingressProg = coll.Programs[tcxFPIngressName]
 	globalTCX.statsMap = coll.Maps[tcxMapStats]
-	globalTCX.links = make(map[int]link.Link)
+	globalTCX.fpLinks = make(map[int][]link.Link)
 	globalTCX.active = true
-	attachErr := globalTCX.syncInterfacesLocked()
-	attached := len(globalTCX.links)
-	globalTCX.mu.Unlock()
-
-	if attached == 0 {
-		StopTCX()
-		globalTCX.mu.Lock()
-		globalTCX.reason = "tcx_attach_failed"
-		globalTCX.mu.Unlock()
-		if attachErr != nil {
-			return attachErr
-		}
-		return errors.New("no eligible Ethernet egress interface for tcx")
-	}
-
-	if ctx != nil {
-		go watchTCXInterfaces(ctx)
-	}
 	return nil
 }
 
@@ -112,17 +159,17 @@ func watchTCXInterfaces(ctx context.Context) {
 			return
 		case <-ticker.C:
 			globalTCX.mu.Lock()
-			if !globalTCX.active {
+			if !globalTCX.active && !globalEIM.active {
 				globalTCX.mu.Unlock()
 				return
 			}
-			_ = globalTCX.syncInterfacesLocked()
+			_ = syncAllTCXInterfacesLocked()
 			globalTCX.mu.Unlock()
 		}
 	}
 }
 
-func (m *tcxManager) syncInterfacesLocked() error {
+func syncAllTCXInterfacesLocked() error {
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return fmt.Errorf("list interfaces: %w", err)
@@ -138,33 +185,70 @@ func (m *tcxManager) syncInterfacesLocked() error {
 			continue
 		}
 		seen[iface.Index] = true
-		if _, ok := m.links[iface.Index]; ok {
-			names = append(names, iface.Name)
-			continue
-		}
-		lnk, err := link.AttachTCX(link.TCXOptions{
-			Interface: iface.Index,
-			Program:   m.prog,
-			Attach:    ebpf.AttachTCXEgress,
-		})
-		if err != nil {
-			if firstErr == nil {
-				firstErr = fmt.Errorf("attach tcx on %s: %w", iface.Name, err)
+		attachedHere := false
+
+		// Egress order: fingerprint first, eim_nat second.
+		if globalTCX.active && globalTCX.egressProg != nil {
+			if _, ok := globalTCX.fpLinks[iface.Index]; !ok {
+				egLink, lerr := link.AttachTCX(link.TCXOptions{
+					Interface: iface.Index,
+					Program:   globalTCX.egressProg,
+					Attach:    ebpf.AttachTCXEgress,
+				})
+				if lerr != nil {
+					if firstErr == nil {
+						firstErr = fmt.Errorf("attach fp egress on %s: %w", iface.Name, lerr)
+					}
+				} else {
+					globalTCX.fpLinks[iface.Index] = append(globalTCX.fpLinks[iface.Index], egLink)
+				}
 			}
-			continue
 		}
-		m.links[iface.Index] = lnk
-		names = append(names, iface.Name)
-	}
-	for idx, lnk := range m.links {
-		if !seen[idx] {
-			_ = lnk.Close()
-			delete(m.links, idx)
+
+		// EIM-NAT egress (second) and ingress (first).
+		if eerr := attachEIMInterface(iface.Index); eerr != nil && firstErr == nil {
+			firstErr = fmt.Errorf("attach eim on %s: %w", iface.Name, eerr)
+		}
+
+		// Fingerprint ingress runs after EIM-NAT ingress so TSecr lookup sees original local tuple.
+		if globalTCX.active && globalTCX.ingressProg != nil {
+			if len(globalTCX.fpLinks[iface.Index]) == 1 {
+				inLink, lerr := link.AttachTCX(link.TCXOptions{
+					Interface: iface.Index,
+					Program:   globalTCX.ingressProg,
+					Attach:    ebpf.AttachTCXIngress,
+				})
+				if lerr != nil {
+					if firstErr == nil {
+						firstErr = fmt.Errorf("attach fp ingress on %s: %w", iface.Name, lerr)
+					}
+				} else {
+					globalTCX.fpLinks[iface.Index] = append(globalTCX.fpLinks[iface.Index], inLink)
+				}
+			}
+		}
+
+		if len(globalTCX.fpLinks[iface.Index]) > 0 {
+			attachedHere = true
+		}
+		if attachedHere || eimHasInterface(iface.Index) {
+			names = append(names, iface.Name)
 		}
 	}
-	m.ifNames = names
-	if len(m.links) > 0 {
-		m.reason = ""
+	if globalTCX.active {
+		for idx, lnks := range globalTCX.fpLinks {
+			if !seen[idx] {
+				for _, lnk := range lnks {
+					_ = lnk.Close()
+				}
+				delete(globalTCX.fpLinks, idx)
+			}
+		}
+	}
+	pruneEIMInterfaces(seen)
+	globalTCX.ifNames = names
+	if len(globalTCX.fpLinks) > 0 {
+		globalTCX.reason = ""
 	}
 	return firstErr
 }
@@ -177,19 +261,21 @@ func isEthernetInterface(name string) bool {
 	return strings.TrimSpace(string(raw)) == arpHdrEther
 }
 
-// StopTCX detaches all tcx egress links and releases BPF program/map descriptors.
-func StopTCX() {
+func stopFingerprintTCX() {
 	globalTCX.mu.Lock()
 	defer globalTCX.mu.Unlock()
-	for idx, lnk := range globalTCX.links {
-		_ = lnk.Close()
-		delete(globalTCX.links, idx)
+	for idx, lnks := range globalTCX.fpLinks {
+		for _, lnk := range lnks {
+			_ = lnk.Close()
+		}
+		delete(globalTCX.fpLinks, idx)
 	}
 	if globalTCX.coll != nil {
 		globalTCX.coll.Close()
 		globalTCX.coll = nil
 	}
-	globalTCX.prog = nil
+	globalTCX.egressProg = nil
+	globalTCX.ingressProg = nil
 	globalTCX.statsMap = nil
 	globalTCX.ifNames = nil
 	globalTCX.active = false
@@ -198,18 +284,40 @@ func StopTCX() {
 	}
 }
 
+// StopTCX detaches all fingerprint and EIM-NAT tcx links and closes BPF handles.
+func StopTCX() {
+	stopFingerprintTCX()
+	stopEIMTCX()
+}
+
 // Stats returns cumulative rewritten pure-SYN and WScale-mismatch counts.
 func Stats() (rewritten uint64, wsMismatch uint64) {
+	s := ExtendedStats()
+	return s.SYNRewritten, s.WSMismatch
+}
+
+// ExtendedStats returns all tcx fingerprint counters.
+func ExtendedStats() FingerprintStats {
 	globalTCX.mu.Lock()
 	m := globalTCX.statsMap
 	globalTCX.mu.Unlock()
 	if m == nil {
-		return 0, 0
+		return FingerprintStats{}
 	}
-	var k0, k1 uint32 = 0, 1
-	_ = m.Lookup(&k0, &rewritten)
-	_ = m.Lookup(&k1, &wsMismatch)
-	return rewritten, wsMismatch
+	read := func(idx uint32) uint64 {
+		var v uint64
+		_ = m.Lookup(&idx, &v)
+		return v
+	}
+	return FingerprintStats{
+		SYNRewritten:     read(0),
+		WSMismatch:       read(1),
+		PostSYNIPIDFixed: read(2),
+		PostSYNWinShaped: read(3),
+		TSValRewritten:   read(4),
+		TSecrRestored:    read(5),
+		PostSYNTTLFixed:  read(6),
+	}
 }
 
 // AttachedInterfaces returns a copy of Ethernet interface names with active tcx links.
@@ -226,7 +334,7 @@ func AttachedInterfaces() []string {
 func RuntimeState() protocol.FeatureRuntimeState {
 	globalTCX.mu.Lock()
 	defer globalTCX.mu.Unlock()
-	if globalTCX.active && len(globalTCX.links) > 0 {
+	if globalTCX.active && len(globalTCX.fpLinks) > 0 {
 		return protocol.FeatureRuntimeState{Mode: protocol.FeatureModeOn}
 	}
 	reason := globalTCX.reason

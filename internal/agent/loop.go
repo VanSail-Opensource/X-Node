@@ -40,8 +40,9 @@ func (a *Agent) Run(ctx context.Context) error {
 	child, cancel := context.WithCancel(ctx)
 	defer cancel()
 	if err := netfp.StartTCX(child); err != nil {
-		nlog.Core().Warn("TCX fingerprint unavailable", "err", err)
+		nlog.Core().Warn("TCX netfp unavailable", "err", err)
 	}
+	netfp.ConfigureEIMNAT(a.desired.EIMNAT, a.eimEnabled())
 	defer netfp.StopTCX()
 	stopHourly := a.runHourly(child)
 	defer stopHourly()

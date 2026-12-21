@@ -17,10 +17,11 @@ func ApplySocketOptions(network string, c syscall.RawConn, profileName string, e
 	if !hasProfile && !eimNAT {
 		return nil
 	}
-	isV6 := len(network) > 0 && network[len(network)-1] == '6'
 	isTCP := len(network) >= 3 && network[:3] == "tcp"
 	var sockErr error
 	err := c.Control(func(fd uintptr) {
+		domain, derr := unix.GetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_DOMAIN)
+		isV6 := (derr == nil && domain == unix.AF_INET6) || (len(network) > 0 && network[len(network)-1] == '6')
 		if hasProfile && isTCP {
 			ttl := profile.TTL + ttlCompensation
 			if ttl > 0 && ttl <= 255 {

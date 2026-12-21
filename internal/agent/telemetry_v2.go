@@ -111,6 +111,22 @@ func rateChanged(prev, cur float64) bool {
 	return math.Abs(cur-prev)/base > 0.05
 }
 
+func configEIMEnabled(c protocol.Config) bool {
+	if protocol.FeatureEnabled(c.Features, "eim_nat", false) {
+		return true
+	}
+	for _, u := range c.Users {
+		if u.EIMNATEnabled {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *Agent) eimEnabled() bool {
+	return configEIMEnabled(a.desired)
+}
+
 func (a *Agent) featureRuntimeStates() map[string]protocol.FeatureRuntimeState {
 	states := map[string]protocol.FeatureRuntimeState{}
 	abuseMode := protocol.FeatureModeOff
@@ -119,17 +135,27 @@ func (a *Agent) featureRuntimeStates() map[string]protocol.FeatureRuntimeState {
 	}
 	states["abuse_engine"] = protocol.FeatureRuntimeState{Mode: abuseMode}
 	states["tcx_fingerprint"] = netfp.RuntimeState()
-	eimEnabled := protocol.FeatureEnabled(a.desired.Features, "eim_nat", false)
+	eimEnabled := a.eimEnabled()
+	tcxEIM := netfp.EIMTCXActive()
 	if !eimEnabled {
-		for _, u := range a.desired.Users {
-			if u.EIMNATEnabled {
-				eimEnabled = true
-				break
+		states["eim_nat"] = protocol.FeatureRuntimeState{Mode: protocol.FeatureModeOff}
+	} else if a.Guard != nil {
+		st := a.Guard.EIMNATState(true)
+		if st.Mode == protocol.FeatureModeOn {
+			if !tcxEIM {
+				st.Reason = netfp.EIMTCXReason()
 			}
+			states["eim_nat"] = st
+		} else if tcxEIM {
+			// Host nftables disabled (accept-all); dual-stack tcx EIM-NAT still enforces mappings & ICMP rewrites.
+			states["eim_nat"] = protocol.FeatureRuntimeState{Mode: protocol.FeatureModeOn, Reason: "eim_tcx_only"}
+		} else {
+			states["eim_nat"] = st
 		}
-	}
-	if a.Guard != nil {
-		states["eim_nat"] = a.Guard.EIMNATState(eimEnabled)
+	} else if tcxEIM {
+		states["eim_nat"] = protocol.FeatureRuntimeState{Mode: protocol.FeatureModeOn, Reason: "eim_tcx_only"}
+	} else {
+		states["eim_nat"] = protocol.FeatureRuntimeState{Mode: protocol.FeatureModeOff, Reason: netfp.EIMTCXReason()}
 	}
 	if a.desired.Warp != nil && a.desired.Warp.Enabled {
 		states["warp_outbound"] = protocol.FeatureRuntimeState{Mode: protocol.FeatureModeOn}

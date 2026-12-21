@@ -1,3 +1,27 @@
+# X-Node v2.0.43
+
+Completes dual-stack `tcx` EIM-NAT, adds post-SYN TCP/IP fingerprint rewriting,
+fixes `wscale=8` window-scale clamping on 6–7 MiB hosts, and fixes IPv6 family
+detection in L1 socket options:
+
+- Compiles, embeds, and attaches `internal/netfp/tcx_eim_nat.o` (dual-stack
+  IPv4/IPv6 RFC 4787 / 5382 / 5508 `tcx/egress` + `tcx/ingress`) with atomic
+  1:1 port preservation, bounded collision probing within `[port_start, port_end]`,
+  ICMPv4/ICMPv6 inner-header and outer checksum rewrites, symmetric 30s Go GC
+  (UDP 120s, TCP_CLOSING 120s, TCP_EST 7440s), and fail-closed nftables
+  `meta mark` UDP/ICMP/ICMPv6 rules.
+- Extends `internal/netfp/tcx_fingerprint.o` with post-SYN IPv4 IPID zeroing
+  for `macos`/`ios` (and non-zero per-CPU fallback for `win11`), post-SYN
+  TTL/hop-limit consistency, lossless downward TCP window alignment (never
+  inflates, never zeroes), and symmetric per-flow `TSval`/`TSecr` epoch
+  randomization across `egress`/`ingress` (preserving the 1000 Hz clock rate
+  while removing host-uptime leakage).
+- Adds `netfp.EnsureWindowScale()` to raise `net.ipv4.tcp_rmem[2]` (max ceiling
+  only) to 12 MiB on hosts with `MemTotal >= 512 MiB` so `win11`/`android`
+  consistently negotiate `wscale=8` without `SO_RCVBUF` locking.
+- Fixes `netfp.ApplySocketOptions` IPv6 detection via `SO_DOMAIN` when
+  `net.Dialer.Control` receives `"tcp"`.
+
 # X-Node v2.0.42
 
 Adds `ios` and orthogonal `normal` / `cellular` MSS modes across all TCP/IP

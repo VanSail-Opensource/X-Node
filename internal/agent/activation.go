@@ -9,6 +9,7 @@ import (
 
 	"github.com/VanSail-Opensource/X-Node/internal/cert"
 	"github.com/VanSail-Opensource/X-Node/internal/geodata"
+	"github.com/VanSail-Opensource/X-Node/internal/netfp"
 	"github.com/VanSail-Opensource/X-Node/internal/nlog"
 	"github.com/VanSail-Opensource/X-Node/internal/protocol"
 )
@@ -94,6 +95,7 @@ func (a *Agent) activate(lifetime context.Context, job applyJob) (result error) 
 		return err
 	}
 	a.Guard.Configure(c.Firewall)
+	netfp.ConfigureEIMNAT(c.EIMNAT, configEIMEnabled(c))
 	if err = a.Guard.ApplyUserProtection(job.Context, c.Users); err != nil {
 		return err
 	}

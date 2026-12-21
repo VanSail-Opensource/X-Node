@@ -24,6 +24,7 @@ type integration struct {
 	Observe        func(InboundObservation)
 	AbuseObserve   func(userID int, destIP string, destPort int, network string, proto string, hasSNI bool, isQUICUnsniffed bool, upBytes, downBytes uint64, dur time.Duration, dialErr error)
 	AbuseOverride  func(userID int, tag string, destIP string, destPort int, network string, hasSNI bool) (overrideTag string, block bool)
+	LookupOutbound func(tag string) outbound.Handler
 	Registry       *sessions.Registry
 	BanNanos       atomic.Int64
 	stopping       atomic.Bool
@@ -103,21 +104,20 @@ func (h *managedOutbound) Dispatch(ctx context.Context, link *transport.Link) {
 		return
 	}
 	defer func() { lease.Close(); lease.Finish() }()
-	if !lease.TrackOutbound(h.Tag()) {
+	network, proto, hasSNI, isQUICUnsniffed := classifyFlow(ctx, obs[len(obs)-1], dest)
+	targetHandler, pinnedAlt, targetTag, block := resolveAbuseTarget(h.bridge, id, h, dest, network, hasSNI)
+	if block {
 		return
 	}
-	// Apply abuse override for TCP/UDP without overriding explicit block or _xnode_* internal tags.
-	if h.bridge.AbuseOverride != nil && !strings.HasPrefix(h.Tag(), "_xnode_") && h.Tag() != "block" {
-		destIP := ""
-		if dest.Address.Family().IsIP() {
-			destIP = dest.Address.IP().String()
-		}
-		if _, block := h.bridge.AbuseOverride(id, h.Tag(), destIP, int(dest.Port), strings.ToLower(dest.Network.String()), dest.Address.Family().IsDomain()); block {
-			return
-		}
+	if pinnedAlt != nil {
+		defer runtime.KeepAlive(pinnedAlt)
 	}
-	child = context.WithValue(child, leaseKey{}, lease)
-	if h.Tag() == "_xnode_torrent" {
+	if !lease.TrackOutbound(targetTag) {
+		return
+	}
+	var diag flowDiag
+	child = context.WithValue(context.WithValue(child, leaseKey{}, lease), diagKey{}, &diag)
+	if targetTag == "_xnode_torrent" {
 		h.bridge.Registry.Ban(id, time.Now().Add(time.Duration(h.bridge.BanNanos.Load())))
 		return
 	}
@@ -135,18 +135,22 @@ func (h *managedOutbound) Dispatch(ctx context.Context, link *transport.Link) {
 		if flow == nil {
 			return
 		}
-		reader := &hourlyReader{Reader: link.Reader, ctx: child, cancel: cancel, lease: lease, acquire: hourlyAcquirer(flow), datagram: lease.Info.Network == "udp"}
-		writer := &hourlyWriter{Writer: link.Writer, ctx: child, cancel: cancel, lease: lease, acquire: hourlyAcquirer(flow), datagram: lease.Info.Network == "udp"}
+		reader := &hourlyReader{Reader: link.Reader, ctx: child, cancel: cancel, lease: lease, total: &upCounter, acquire: hourlyAcquirer(flow), datagram: lease.Info.Network == "udp"}
+		writer := &hourlyWriter{Writer: link.Writer, ctx: child, cancel: cancel, lease: lease, total: &downCounter, acquire: hourlyAcquirer(flow), datagram: lease.Info.Network == "udp"}
 		defer reader.releasePending()
 		wrapped = &transport.Link{Reader: reader, Writer: writer}
 	}
-	h.Handler.Dispatch(child, wrapped)
+	targetHandler.Dispatch(child, wrapped)
 	if h.bridge.AbuseObserve != nil {
 		destIP := ""
 		if dest.Address.Family().IsIP() {
 			destIP = dest.Address.IP().String()
 		}
-		h.bridge.AbuseObserve(id, destIP, int(dest.Port), strings.ToLower(dest.Network.String()), "", dest.Address.Family().IsDomain(), false, upCounter.Load(), downCounter.Load(), time.Since(started), child.Err())
+		var dialErr error
+		if diag.dialFailed.Load() {
+			dialErr = errOutboundDialFailed
+		}
+		h.bridge.AbuseObserve(id, destIP, int(dest.Port), network, proto, hasSNI, isQUICUnsniffed, upCounter.Load(), downCounter.Load(), time.Since(started), dialErr)
 	}
 }
 

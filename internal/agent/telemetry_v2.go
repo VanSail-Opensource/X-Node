@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/VanSail-Opensource/X-Node/internal/netfp"
 	"github.com/VanSail-Opensource/X-Node/internal/protocol"
 	"golang.org/x/time/rate"
 )
@@ -117,7 +118,7 @@ func (a *Agent) featureRuntimeStates() map[string]protocol.FeatureRuntimeState {
 		abuseMode = a.Abuse.Policy().Mode
 	}
 	states["abuse_engine"] = protocol.FeatureRuntimeState{Mode: abuseMode}
-	states["tcx_fingerprint"] = protocol.FeatureRuntimeState{Mode: "user_space_only", Reason: "tcx_bytecode_not_embedded"}
+	states["tcx_fingerprint"] = netfp.RuntimeState()
 	eimEnabled := protocol.FeatureEnabled(a.desired.Features, "eim_nat", false)
 	if a.Guard != nil {
 		states["eim_nat"] = a.Guard.EIMNATState(eimEnabled)

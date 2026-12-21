@@ -411,7 +411,7 @@ func (e *Engine) CheckOutbound(userID int, tag, destIP string, destPort int, net
 		}
 	case 2:
 		if !isoReady || policy.IsolationOutbound == "" {
-			return "", true // Tier >= 2 fails closed.
+			return "", false // Fail open on routing when isolation outbound is unconfigured; admission rate limits remain active.
 		}
 		return policy.IsolationOutbound, false
 	case 3:
@@ -419,7 +419,7 @@ func (e *Engine) CheckOutbound(userID int, tag, destIP string, destPort int, net
 			return "", true
 		}
 		if !isoReady || policy.IsolationOutbound == "" {
-			return "", true
+			return "", false // Fail open for allowed ports when isolation outbound is unavailable.
 		}
 		return policy.IsolationOutbound, false
 	default:

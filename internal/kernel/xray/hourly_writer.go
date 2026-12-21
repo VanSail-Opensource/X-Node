@@ -3,6 +3,7 @@ package xray
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 
 	"github.com/VanSail-Opensource/X-Node/internal/hourly"
 	"github.com/VanSail-Opensource/X-Node/internal/sessions"
@@ -15,6 +16,7 @@ type hourlyWriter struct {
 	ctx      context.Context
 	cancel   context.CancelFunc
 	lease    *sessions.Lease
+	total    *atomic.Uint64
 	acquire  hourlyAcquire
 	datagram bool
 	mu       sync.Mutex
@@ -49,6 +51,9 @@ func (w *hourlyWriter) WriteMultiBuffer(mb buf.MultiBuffer) error {
 		}
 		if w.lease != nil {
 			w.lease.Account(false, uint64(permit.Bytes()))
+		}
+		if w.total != nil {
+			w.total.Add(uint64(permit.Bytes()))
 		}
 	}
 }

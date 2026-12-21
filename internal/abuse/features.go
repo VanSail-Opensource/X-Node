@@ -388,7 +388,7 @@ func (w *userWindow) aggregateFast(now time.Time, activeConns, minSample int) ag
 	failRatio := float64(dialFails) / float64(max(1, attempts))
 	noSNIRatio := float64(noSNI) / float64(max(1, attempts))
 	uploadRatio := 0.0
-	if up+down > 1<<20 {
+	if up+down > 4<<20 {
 		uploadRatio = float64(up) / float64(up+down+1)
 	}
 	return aggregatedWindow{

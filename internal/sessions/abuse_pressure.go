@@ -46,6 +46,18 @@ func (r *Registry) UserPolicy(userID int) (protocol.User, bool) {
 	return p, true
 }
 
+// SocketOptions returns the active L1 fingerprint profile and EIM-NAT flag for this lease.
+func (l *Lease) SocketOptions() (profile string, eimNAT bool) {
+	if l == nil || l.user == nil || l.registry == nil {
+		return "", false
+	}
+	l.registry.mu.RLock()
+	profile = l.user.policy.FingerprintProfile
+	eimNAT = l.user.policy.EIMNATEnabled
+	l.registry.mu.RUnlock()
+	return profile, eimNAT
+}
+
 // SetPressureLevel updates the circuit-breaker level (0=Normal,1=Yellow,2=Orange,3=Red).
 func (r *Registry) SetPressureLevel(level int32) {
 	r.pressureLevel.Store(level)

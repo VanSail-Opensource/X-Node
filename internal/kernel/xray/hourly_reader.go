@@ -3,6 +3,7 @@ package xray
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 
 	"github.com/VanSail-Opensource/X-Node/internal/hourly"
 	"github.com/VanSail-Opensource/X-Node/internal/sessions"
@@ -15,6 +16,7 @@ type hourlyReader struct {
 	ctx      context.Context
 	cancel   context.CancelFunc
 	lease    *sessions.Lease
+	total    *atomic.Uint64
 	acquire  hourlyAcquire
 	datagram bool
 	mu       sync.Mutex
@@ -48,6 +50,9 @@ func (r *hourlyReader) ReadMultiBuffer() (buf.MultiBuffer, error) {
 	}
 	if r.lease != nil {
 		r.lease.Account(true, uint64(head.Len()))
+	}
+	if r.total != nil {
+		r.total.Add(uint64(head.Len()))
 	}
 	permit.Complete(hourly.Accepted)
 	if len(r.pending) == 0 {

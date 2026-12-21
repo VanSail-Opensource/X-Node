@@ -1,3 +1,26 @@
+# X-Node v2.0.37
+
+Fixes behavioral abuse metering and outbound enforcement accuracy:
+
+- Records actual outbound dial failures (excluding `context.Canceled` client
+  disconnects) via a context-aware Xray system dialer instead of passing
+  `child.Err()` to the abuse observer.
+- Derives flow protocol (`tls`, `http`, `quic`, `bittorrent`), `hasSNI`, and
+  unsniffed QUIC (`udp/443`) from Xray's sniffed session content and target
+  metadata rather than treating all IP-resolved flows as missing SNI.
+- Redirects abuse-isolated traffic to the configured `_xnode_warp` outbound
+  when active, fails open on routing (retaining admission rate limits) when
+  the isolation outbound is unconfigured, and raises the `upload_ratio`
+  minimum byte window from 1 MiB to 4 MiB.
+- Counts uploaded and downloaded bytes in hourly-mode readers and writers for
+  consistent abuse observation.
+
+Wires per-user L1 outbound TCP/IP fingerprint profiles (`IP_TTL` /
+`IPV6_UNICAST_HOPS`, `TCP_MAXSEG`, `TCP_WINDOW_CLAMP`, `TCP_FASTOPEN_CONNECT`,
+and masked `SO_MARK` fwmark updates) and per-user `EIM-NAT` fwmark bits into
+Xray's outbound system dialer on Linux while preserving user-defined `sockopt`
+settings.
+
 # X-Node v2.0.36
 
 Adds X-Node v3.3 telemetry compaction (`compact-v2` keyframes and deltas),

@@ -10,6 +10,7 @@ import (
 	applog "github.com/xtls/xray-core/app/log"
 	xlog "github.com/xtls/xray-core/common/log"
 	"github.com/xtls/xray-core/core"
+	"github.com/xtls/xray-core/features/outbound"
 	"github.com/xtls/xray-core/features/routing"
 	_ "github.com/xtls/xray-core/main/distro/all"
 	"google.golang.org/protobuf/proto"
@@ -233,6 +234,7 @@ func compiledRuntime(p *Prepared) (*core.Config, error) {
 }
 
 func (r *Runtime) startCompiled(ctx context.Context, p *Prepared, compiled *core.Config) error {
+	installSystemDialer()
 	bridge := &integration{Registry: r.registry, Observe: r.observe}
 	bridge.setAuxiliary(p.Auxiliary)
 	bridge.setReverseBridges(p.ReverseBridges)
@@ -244,6 +246,12 @@ func (r *Runtime) startCompiled(ctx context.Context, p *Prepared, compiled *core
 	if err != nil {
 		cancel()
 		return err
+	}
+	bridge.LookupOutbound = func(tag string) outbound.Handler {
+		if om, ok := inst.GetFeature(outbound.ManagerType()).(*managedManager); ok {
+			return om.getManagedHandler(tag)
+		}
+		return nil
 	}
 	if logger, ok := inst.GetFeature((*applog.Instance)(nil)).(xlog.Handler); ok {
 		nlog.BindXray(logger)

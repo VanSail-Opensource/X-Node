@@ -64,6 +64,18 @@ func (a *Agent) command(ctx context.Context, m protocol.Message) error {
 		a.Client.Send(protocol.New("command.result", m.ID, 0, JobResult{ID: m.ID, Command: request.Name, Status: "completed", Data: data, Finished: time.Now().UTC()}), true)
 		return nil
 	}
+	if request.Name == protocol.AbuseInspectCommand {
+		if !a.telemetryV2.AllowInspect() {
+			return errors.New("abuse inspect rate limit exceeded")
+		}
+		var input protocol.AbuseInspectArgs
+		if err := protocol.Decode(args, &input); err != nil || input.UserID <= 0 {
+			return errors.New("invalid abuse.inspect_user user_id")
+		}
+		data := a.Abuse.Inspect(input.UserID)
+		a.Client.Send(protocol.New("command.result", m.ID, 0, JobResult{ID: m.ID, Command: request.Name, Status: "completed", Data: data, Finished: time.Now().UTC()}), true)
+		return nil
+	}
 	var configuration protocol.Config
 	switch action {
 	case protocol.UtilityAction, protocol.FirewallAction:

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/VanSail-Opensource/X-Node/internal/host"
 	"github.com/VanSail-Opensource/X-Node/internal/state"
+	"golang.org/x/mod/semver"
 	"os"
 	"runtime"
 	"time"
@@ -18,6 +19,9 @@ func (m *Manager) Install(ctx context.Context, id, version string, progress func
 	}
 	if !result.Available {
 		return result, nil
+	}
+	if semver.IsValid(m.Current) && semver.IsValid(result.Version) && semver.Compare(result.Version, m.Current) < 0 {
+		return result, errors.New("refusing silent downgrade; use explicit rollback")
 	}
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" && runtime.GOARCH != "arm64" {
 		return result, errors.New("binary upgrades require Linux amd64/arm64")

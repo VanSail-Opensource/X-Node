@@ -11,6 +11,305 @@
         "data": {
           "additionalProperties": false,
           "properties": {
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "telemetry.resync"
+        },
+        "v": {
+          "const": 1
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "data"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "properties": {
+        "base_revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "data": {
+          "additionalProperties": false,
+          "properties": {
+            "block_smtp_port": {
+              "type": "boolean"
+            },
+            "drift_min_users": {
+              "type": "integer"
+            },
+            "drift_ratio": {
+              "type": "number"
+            },
+            "durations": {
+              "additionalProperties": false,
+              "properties": {
+                "tier1_down_seconds": {
+                  "type": "integer"
+                },
+                "tier1_up_seconds": {
+                  "type": "integer"
+                },
+                "tier2_down_seconds": {
+                  "type": "integer"
+                },
+                "tier2_up_seconds": {
+                  "type": "integer"
+                },
+                "tier3_down_seconds": {
+                  "type": "integer"
+                },
+                "tier3_up_seconds": {
+                  "type": "integer"
+                },
+                "tier4_ban_seconds": {
+                  "type": "integer"
+                },
+                "tier4_up_seconds": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "tier1_up_seconds",
+                "tier1_down_seconds",
+                "tier2_up_seconds",
+                "tier2_down_seconds",
+                "tier3_up_seconds",
+                "tier3_down_seconds",
+                "tier4_up_seconds",
+                "tier4_ban_seconds"
+              ],
+              "type": "object"
+            },
+            "eval_interval_seconds": {
+              "type": "integer"
+            },
+            "features": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "scale": {
+                    "type": "number"
+                  },
+                  "threshold": {
+                    "type": "number"
+                  },
+                  "weight": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "threshold",
+                  "scale",
+                  "weight"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "half_life_down_seconds": {
+              "type": "number"
+            },
+            "half_life_up_seconds": {
+              "type": "number"
+            },
+            "interactions": {
+              "additionalProperties": false,
+              "properties": {
+                "ip_short": {
+                  "type": "number"
+                },
+                "nosni_rate": {
+                  "type": "number"
+                },
+                "port_fail": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "ip_short",
+                "port_fail",
+                "nosni_rate"
+              ],
+              "type": "object"
+            },
+            "intercept": {
+              "type": "number"
+            },
+            "isolation_outbound": {
+              "type": "string"
+            },
+            "min_sample_attempts": {
+              "type": "integer"
+            },
+            "mode": {
+              "type": "string"
+            },
+            "p2p_mode": {
+              "type": "string"
+            },
+            "policy_version": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "thresholds": {
+              "additionalProperties": false,
+              "properties": {
+                "tier1_down": {
+                  "type": "number"
+                },
+                "tier1_up": {
+                  "type": "number"
+                },
+                "tier2_down": {
+                  "type": "number"
+                },
+                "tier2_up": {
+                  "type": "number"
+                },
+                "tier3_down": {
+                  "type": "number"
+                },
+                "tier3_up": {
+                  "type": "number"
+                },
+                "tier4_up": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "tier1_up",
+                "tier1_down",
+                "tier2_up",
+                "tier2_down",
+                "tier3_up",
+                "tier3_down",
+                "tier4_up"
+              ],
+              "type": "object"
+            },
+            "window_seconds": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "mode",
+            "policy_version",
+            "window_seconds",
+            "eval_interval_seconds",
+            "min_sample_attempts",
+            "intercept",
+            "half_life_up_seconds",
+            "half_life_down_seconds",
+            "features",
+            "interactions",
+            "thresholds",
+            "durations",
+            "p2p_mode",
+            "block_smtp_port",
+            "drift_min_users",
+            "drift_ratio"
+          ],
+          "type": "object"
+        },
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "config.abuse_policy"
+        },
+        "v": {
+          "const": 1
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "data"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "properties": {
+        "base_revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "data": {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "type": "string"
+            },
+            "duration_seconds": {
+              "type": "integer"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "user_id": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "user_id",
+            "action"
+          ],
+          "type": "object"
+        },
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "abuse.override"
+        },
+        "v": {
+          "const": 1
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "data"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "properties": {
+        "base_revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "data": {
+          "additionalProperties": false,
+          "properties": {
             "burst_bytes": {
               "maximum": 16384,
               "minimum": 0,
@@ -446,6 +745,189 @@
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
           "properties": {
+            "abuse_policy": {
+              "additionalProperties": false,
+              "properties": {
+                "block_smtp_port": {
+                  "type": "boolean"
+                },
+                "drift_min_users": {
+                  "type": "integer"
+                },
+                "drift_ratio": {
+                  "type": "number"
+                },
+                "durations": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "tier1_down_seconds": {
+                      "type": "integer"
+                    },
+                    "tier1_up_seconds": {
+                      "type": "integer"
+                    },
+                    "tier2_down_seconds": {
+                      "type": "integer"
+                    },
+                    "tier2_up_seconds": {
+                      "type": "integer"
+                    },
+                    "tier3_down_seconds": {
+                      "type": "integer"
+                    },
+                    "tier3_up_seconds": {
+                      "type": "integer"
+                    },
+                    "tier4_ban_seconds": {
+                      "type": "integer"
+                    },
+                    "tier4_up_seconds": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "tier1_up_seconds",
+                    "tier1_down_seconds",
+                    "tier2_up_seconds",
+                    "tier2_down_seconds",
+                    "tier3_up_seconds",
+                    "tier3_down_seconds",
+                    "tier4_up_seconds",
+                    "tier4_ban_seconds"
+                  ],
+                  "type": "object"
+                },
+                "eval_interval_seconds": {
+                  "type": "integer"
+                },
+                "features": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "scale": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "weight": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "threshold",
+                      "scale",
+                      "weight"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "half_life_down_seconds": {
+                  "type": "number"
+                },
+                "half_life_up_seconds": {
+                  "type": "number"
+                },
+                "interactions": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ip_short": {
+                      "type": "number"
+                    },
+                    "nosni_rate": {
+                      "type": "number"
+                    },
+                    "port_fail": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "ip_short",
+                    "port_fail",
+                    "nosni_rate"
+                  ],
+                  "type": "object"
+                },
+                "intercept": {
+                  "type": "number"
+                },
+                "isolation_outbound": {
+                  "type": "string"
+                },
+                "min_sample_attempts": {
+                  "type": "integer"
+                },
+                "mode": {
+                  "type": "string"
+                },
+                "p2p_mode": {
+                  "type": "string"
+                },
+                "policy_version": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "thresholds": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "tier1_down": {
+                      "type": "number"
+                    },
+                    "tier1_up": {
+                      "type": "number"
+                    },
+                    "tier2_down": {
+                      "type": "number"
+                    },
+                    "tier2_up": {
+                      "type": "number"
+                    },
+                    "tier3_down": {
+                      "type": "number"
+                    },
+                    "tier3_up": {
+                      "type": "number"
+                    },
+                    "tier4_up": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tier1_up",
+                    "tier1_down",
+                    "tier2_up",
+                    "tier2_down",
+                    "tier3_up",
+                    "tier3_down",
+                    "tier4_up"
+                  ],
+                  "type": "object"
+                },
+                "window_seconds": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "mode",
+                "policy_version",
+                "window_seconds",
+                "eval_interval_seconds",
+                "min_sample_attempts",
+                "intercept",
+                "half_life_up_seconds",
+                "half_life_down_seconds",
+                "features",
+                "interactions",
+                "thresholds",
+                "durations",
+                "p2p_mode",
+                "block_smtp_port",
+                "drift_min_users",
+                "drift_ratio"
+              ],
+              "type": "object"
+            },
             "asset_hashes": {
               "additionalProperties": {
                 "type": "string"
@@ -643,6 +1125,34 @@
                 }
               },
               "required": [],
+              "type": "object"
+            },
+            "eim_nat": {
+              "additionalProperties": false,
+              "properties": {
+                "port_end": {
+                  "type": "integer"
+                },
+                "port_start": {
+                  "type": "integer"
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "features": {
+              "additionalProperties": {
+                "additionalProperties": false,
+                "properties": {
+                  "mode": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "mode"
+                ],
+                "type": "object"
+              },
               "type": "object"
             },
             "firewall": {
@@ -916,14 +1426,7 @@
             },
             "telemetry": {
               "additionalProperties": false,
-              "properties": {
-                "report_seconds": {
-                  "type": "integer"
-                },
-                "sample_seconds": {
-                  "type": "integer"
-                }
-              },
+              "properties": {},
               "required": [],
               "type": "object"
             },
@@ -996,16 +1499,8 @@
                   "accounting_period": {
                     "type": "string"
                   },
-                  "active_ip_limit": {
-                    "minimum": 0,
-                    "type": "integer"
-                  },
                   "block_new": {
                     "type": "boolean"
-                  },
-                  "burst_speed_limit_mbps": {
-                    "minimum": 0,
-                    "type": "integer"
                   },
                   "connection_limit": {
                     "minimum": 0,
@@ -1016,6 +1511,19 @@
                       "type": "object"
                     },
                     "type": "object"
+                  },
+                  "eim_nat_enabled": {
+                    "type": "boolean"
+                  },
+                  "fingerprint_profile": {
+                    "enum": [
+                      "",
+                      "off",
+                      "win11",
+                      "macos",
+                      "android_cellular"
+                    ],
+                    "type": "string"
                   },
                   "hourly": {
                     "additionalProperties": false,
@@ -1062,18 +1570,6 @@
                     "uniqueItems": true
                   },
                   "replaces_id": {
-                    "type": "integer"
-                  },
-                  "speed_limit_after_seconds": {
-                    "minimum": 0,
-                    "type": "integer"
-                  },
-                  "speed_limit_mbps": {
-                    "minimum": 0,
-                    "type": "integer"
-                  },
-                  "speed_limit_reset_seconds": {
-                    "minimum": 0,
                     "type": "integer"
                   },
                   "transit_credentials": {
@@ -1127,6 +1623,45 @@
                 "type": "object"
               },
               "type": "array"
+            },
+            "warp": {
+              "additionalProperties": false,
+              "properties": {
+                "addresses": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "endpoint": {
+                  "type": "string"
+                },
+                "health_host": {
+                  "type": "string"
+                },
+                "mtu": {
+                  "type": "integer"
+                },
+                "public_key": {
+                  "type": "string"
+                },
+                "reserved": {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "secret_key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
             },
             "xray": {
               "type": "object"
@@ -1172,6 +1707,189 @@
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
           "properties": {
+            "abuse_policy": {
+              "additionalProperties": false,
+              "properties": {
+                "block_smtp_port": {
+                  "type": "boolean"
+                },
+                "drift_min_users": {
+                  "type": "integer"
+                },
+                "drift_ratio": {
+                  "type": "number"
+                },
+                "durations": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "tier1_down_seconds": {
+                      "type": "integer"
+                    },
+                    "tier1_up_seconds": {
+                      "type": "integer"
+                    },
+                    "tier2_down_seconds": {
+                      "type": "integer"
+                    },
+                    "tier2_up_seconds": {
+                      "type": "integer"
+                    },
+                    "tier3_down_seconds": {
+                      "type": "integer"
+                    },
+                    "tier3_up_seconds": {
+                      "type": "integer"
+                    },
+                    "tier4_ban_seconds": {
+                      "type": "integer"
+                    },
+                    "tier4_up_seconds": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "tier1_up_seconds",
+                    "tier1_down_seconds",
+                    "tier2_up_seconds",
+                    "tier2_down_seconds",
+                    "tier3_up_seconds",
+                    "tier3_down_seconds",
+                    "tier4_up_seconds",
+                    "tier4_ban_seconds"
+                  ],
+                  "type": "object"
+                },
+                "eval_interval_seconds": {
+                  "type": "integer"
+                },
+                "features": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "scale": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "weight": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "threshold",
+                      "scale",
+                      "weight"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "half_life_down_seconds": {
+                  "type": "number"
+                },
+                "half_life_up_seconds": {
+                  "type": "number"
+                },
+                "interactions": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ip_short": {
+                      "type": "number"
+                    },
+                    "nosni_rate": {
+                      "type": "number"
+                    },
+                    "port_fail": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "ip_short",
+                    "port_fail",
+                    "nosni_rate"
+                  ],
+                  "type": "object"
+                },
+                "intercept": {
+                  "type": "number"
+                },
+                "isolation_outbound": {
+                  "type": "string"
+                },
+                "min_sample_attempts": {
+                  "type": "integer"
+                },
+                "mode": {
+                  "type": "string"
+                },
+                "p2p_mode": {
+                  "type": "string"
+                },
+                "policy_version": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "thresholds": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "tier1_down": {
+                      "type": "number"
+                    },
+                    "tier1_up": {
+                      "type": "number"
+                    },
+                    "tier2_down": {
+                      "type": "number"
+                    },
+                    "tier2_up": {
+                      "type": "number"
+                    },
+                    "tier3_down": {
+                      "type": "number"
+                    },
+                    "tier3_up": {
+                      "type": "number"
+                    },
+                    "tier4_up": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "tier1_up",
+                    "tier1_down",
+                    "tier2_up",
+                    "tier2_down",
+                    "tier3_up",
+                    "tier3_down",
+                    "tier4_up"
+                  ],
+                  "type": "object"
+                },
+                "window_seconds": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "mode",
+                "policy_version",
+                "window_seconds",
+                "eval_interval_seconds",
+                "min_sample_attempts",
+                "intercept",
+                "half_life_up_seconds",
+                "half_life_down_seconds",
+                "features",
+                "interactions",
+                "thresholds",
+                "durations",
+                "p2p_mode",
+                "block_smtp_port",
+                "drift_min_users",
+                "drift_ratio"
+              ],
+              "type": "object"
+            },
             "asset_hashes": {
               "additionalProperties": {
                 "type": "string"
@@ -1369,6 +2087,34 @@
                 }
               },
               "required": [],
+              "type": "object"
+            },
+            "eim_nat": {
+              "additionalProperties": false,
+              "properties": {
+                "port_end": {
+                  "type": "integer"
+                },
+                "port_start": {
+                  "type": "integer"
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "features": {
+              "additionalProperties": {
+                "additionalProperties": false,
+                "properties": {
+                  "mode": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "mode"
+                ],
+                "type": "object"
+              },
               "type": "object"
             },
             "firewall": {
@@ -1642,14 +2388,7 @@
             },
             "telemetry": {
               "additionalProperties": false,
-              "properties": {
-                "report_seconds": {
-                  "type": "integer"
-                },
-                "sample_seconds": {
-                  "type": "integer"
-                }
-              },
+              "properties": {},
               "required": [],
               "type": "object"
             },
@@ -1722,16 +2461,8 @@
                   "accounting_period": {
                     "type": "string"
                   },
-                  "active_ip_limit": {
-                    "minimum": 0,
-                    "type": "integer"
-                  },
                   "block_new": {
                     "type": "boolean"
-                  },
-                  "burst_speed_limit_mbps": {
-                    "minimum": 0,
-                    "type": "integer"
                   },
                   "connection_limit": {
                     "minimum": 0,
@@ -1742,6 +2473,19 @@
                       "type": "object"
                     },
                     "type": "object"
+                  },
+                  "eim_nat_enabled": {
+                    "type": "boolean"
+                  },
+                  "fingerprint_profile": {
+                    "enum": [
+                      "",
+                      "off",
+                      "win11",
+                      "macos",
+                      "android_cellular"
+                    ],
+                    "type": "string"
                   },
                   "hourly": {
                     "additionalProperties": false,
@@ -1788,18 +2532,6 @@
                     "uniqueItems": true
                   },
                   "replaces_id": {
-                    "type": "integer"
-                  },
-                  "speed_limit_after_seconds": {
-                    "minimum": 0,
-                    "type": "integer"
-                  },
-                  "speed_limit_mbps": {
-                    "minimum": 0,
-                    "type": "integer"
-                  },
-                  "speed_limit_reset_seconds": {
-                    "minimum": 0,
                     "type": "integer"
                   },
                   "transit_credentials": {
@@ -1853,6 +2585,45 @@
                 "type": "object"
               },
               "type": "array"
+            },
+            "warp": {
+              "additionalProperties": false,
+              "properties": {
+                "addresses": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "endpoint": {
+                  "type": "string"
+                },
+                "health_host": {
+                  "type": "string"
+                },
+                "mtu": {
+                  "type": "integer"
+                },
+                "public_key": {
+                  "type": "string"
+                },
+                "reserved": {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "secret_key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
             },
             "xray": {
               "type": "object"
@@ -1923,14 +2694,8 @@
                   "accounting_period": {
                     "type": "string"
                   },
-                  "active_ip_limit": {
-                    "type": "integer"
-                  },
                   "block_new": {
                     "type": "boolean"
-                  },
-                  "burst_speed_limit_mbps": {
-                    "type": "integer"
                   },
                   "connection_limit": {
                     "type": "integer"
@@ -1940,6 +2705,12 @@
                       "type": "object"
                     },
                     "type": "object"
+                  },
+                  "eim_nat_enabled": {
+                    "type": "boolean"
+                  },
+                  "fingerprint_profile": {
+                    "type": "string"
                   },
                   "hourly": {
                     "additionalProperties": false,
@@ -1983,15 +2754,6 @@
                     "type": "array"
                   },
                   "replaces_id": {
-                    "type": "integer"
-                  },
-                  "speed_limit_after_seconds": {
-                    "type": "integer"
-                  },
-                  "speed_limit_mbps": {
-                    "type": "integer"
-                  },
-                  "speed_limit_reset_seconds": {
                     "type": "integer"
                   },
                   "transit_credentials": {
@@ -2116,14 +2878,8 @@
                   "accounting_period": {
                     "type": "string"
                   },
-                  "active_ip_limit": {
-                    "type": "integer"
-                  },
                   "block_new": {
                     "type": "boolean"
-                  },
-                  "burst_speed_limit_mbps": {
-                    "type": "integer"
                   },
                   "connection_limit": {
                     "type": "integer"
@@ -2133,6 +2889,12 @@
                       "type": "object"
                     },
                     "type": "object"
+                  },
+                  "eim_nat_enabled": {
+                    "type": "boolean"
+                  },
+                  "fingerprint_profile": {
+                    "type": "string"
                   },
                   "hourly": {
                     "additionalProperties": false,
@@ -2176,15 +2938,6 @@
                     "type": "array"
                   },
                   "replaces_id": {
-                    "type": "integer"
-                  },
-                  "speed_limit_after_seconds": {
-                    "type": "integer"
-                  },
-                  "speed_limit_mbps": {
-                    "type": "integer"
-                  },
-                  "speed_limit_reset_seconds": {
                     "type": "integer"
                   },
                   "transit_credentials": {
@@ -2451,6 +3204,34 @@
                     "required": [
                       "epoch",
                       "leases"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "args"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "name": {
+                    "const": "abuse.inspect_user"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "args": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "user_id": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "user_id"
                     ],
                     "type": "object"
                   }
@@ -2734,6 +3515,7 @@
             },
             "name": {
               "enum": [
+                "abuse.inspect_user",
                 "certificates.run",
                 "hourly.credit.install",
                 "hourly.credit.seal",

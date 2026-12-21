@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/VanSail-Opensource/X-Node/internal/abuse"
 	"github.com/VanSail-Opensource/X-Node/internal/cert"
 	"github.com/VanSail-Opensource/X-Node/internal/firewall"
 	"github.com/VanSail-Opensource/X-Node/internal/host"
@@ -50,6 +51,11 @@ type Agent struct {
 	compute             *computeWorker
 	hourly              *hourlyRuntime
 	Guard               *firewall.Guard
+	Abuse               *abuse.Engine
+	pressure            *pressureController
+	telemetryV2         *telemetryV2State
+	lastAbuseSummary    atomic.Pointer[protocol.AbuseSummary]
+	lastAbuseEval       time.Time
 	Dir                 string
 	Version             string
 	BootID              string
@@ -117,7 +123,32 @@ func New(dir, version string, client *transport.Client, logs *nlog.Stream) (*Age
 	}
 	runner := host.Commands{}
 	registry := sessions.New()
-	a := &Agent{Dir: dir, Version: version, BootID: store.StreamID(), Store: store, Registry: registry, Runtime: xray.New(registry), Client: client, Logs: logs, Sampler: monitor.New(), Certificates: cert.NewPool(filepath.Join(dir, "certs")), Runner: runner, apply: make(chan applyJob, 1), applied: make(chan applied, 1), bans: make(chan banEvent, 128), previous: state.Traffic{}, lastDDNS: map[string]time.Time{}, notify: make(chan reloadRequest, 1)}
+	a := &Agent{Dir: dir, Version: version, BootID: store.StreamID(), Store: store, Registry: registry, Runtime: xray.New(registry), Client: client, Logs: logs, Sampler: monitor.New(), Certificates: cert.NewPool(filepath.Join(dir, "certs")), Runner: runner, Abuse: abuse.New(protocol.DefaultAbusePolicy()), pressure: newPressureController(), telemetryV2: newTelemetryV2State(), apply: make(chan applyJob, 1), applied: make(chan applied, 1), bans: make(chan banEvent, 128), previous: state.Traffic{}, lastDDNS: map[string]time.Time{}, notify: make(chan reloadRequest, 1)}
+	a.Abuse.SetCallbacks(
+		func(tr protocol.AbuseTierTransition) {
+			client.Send(protocol.New(protocol.AbuseTierEventType, "", 0, tr), true)
+		},
+		func(drift protocol.AbuseModelDrift) {
+			client.Send(protocol.New(protocol.AbuseDriftEventType, "", 0, drift), true)
+		},
+		func(id int, score uint16, tier uint8) {
+			registry.SetAbuseState(id, score, tier)
+		},
+		func(id int, until time.Time) {
+			registry.Ban(id, until)
+		},
+	)
+	a.Runtime.SetAbuseHooks(
+		func(userID int, destIP string, destPort int, network string, proto string, hasSNI bool, isQUICUnsniffed bool, upBytes, downBytes uint64, dur time.Duration, dialErr error) {
+			a.Abuse.Observe(abuse.Observation{
+				UserID: userID, DestIP: destIP, DestPort: destPort, Network: network,
+				Protocol: proto, HasSNI: hasSNI, QUICUnsniffed: isQUICUnsniffed,
+				UpBytes: upBytes, DownBytes: downBytes, Duration: dur, DialFailed: dialErr != nil,
+				At: time.Now().UTC(),
+			})
+		},
+		a.Abuse.CheckOutbound,
+	)
 	a.initializeHourly()
 	a.ddnsJournal, e = state.OpenDDNS(dir)
 	a.reportWake = make(chan struct{}, 1)
@@ -161,9 +192,13 @@ func New(dir, version string, client *transport.Client, logs *nlog.Stream) (*Age
 	}
 	client.Hello = func() protocol.Message {
 		d := store.Metadata()
-		return protocol.New("agent.hello", "", d.Revision, map[string]any{"agent_id": d.AgentID, "boot_id": a.BootID, "version": version, "xray_version": "v" + core.Version(), "config_revision": d.ConfigRevision, "ready": a.Runtime.Ready(), "capabilities": a.runtimeCapabilities(), "upgrade_pending": a.Updater.Pending(), "binary_sha256": metadata.SHA256, "platform": metadata.Platform})
+		caps := a.runtimeCapabilities()
+		if a.desired.Warp != nil && a.desired.Warp.Enabled {
+			caps = append(caps, protocol.WarpOutboundCapability)
+		}
+		return protocol.New("agent.hello", "", d.Revision, map[string]any{"agent_id": d.AgentID, "boot_id": a.BootID, "version": version, "xray_version": "v" + core.Version(), "config_revision": d.ConfigRevision, "ready": a.Runtime.Ready(), "capabilities": caps, "upgrade_pending": a.Updater.Pending(), "binary_sha256": metadata.SHA256, "platform": metadata.Platform, "telemetry_l1_seconds": a.pressure.TelemetryL1Seconds(), "feature_states": a.featureRuntimeStates()})
 	}
 	return a, nil
 }
 
-var Capabilities = []string{protocol.CertificateLifecycleCapability, protocol.FirewallPortRangesCapability, protocol.AutomaticLeaseCapability, protocol.ActivityObservationsCapability, protocol.TrafficStreamCapability, protocol.ReportFramingCapability, protocol.OpenConnectionsCapability, protocol.ComputePoolCapability, protocol.BuiltinDDNSCapability, protocol.DDNSChangesCapability, protocol.CompactTelemetryCapability, "incremental_reload_v1", "member_source_whitelist_v1", "firewall_master_observation_v1", "telegram_identity_rekey_v1", "native_hot_reload_v1", "activation_commands_v1", "update_transaction_v1", "firewall_cidr_exemptions_v1", "source_geoip_stream_v1", "disk_firewall_sources_v1", "node_file_certificates_v1", "xtables_compat_snapshot_v1", "host_firewall_ownership_v1", "sampled_activity_v1", "transit_credentials_v1", "source_geoip_firewall_v1", "shared_domain_blocks_v1", "geodata_interval_v1", "native_firewall_v1", "firewall_control_v1", "native_xray", "multi_inbound", "tcp_udp_limits", "session_revocation", "traffic_ack", "certificates", "ddns", "xray_scoped_dns_v1", "geodata", "nftables", "port_forward", "metrics", "logs", "peer_speedtest", "torrent_ban", "signed_updates", "traffic_periods_v1", "measured_user_rates", "authorization_expiry", "member_outbound_guards", "traffic_period_barriers_v1", "config_validation_v1", "volatile_connection_controls_v1", "native_auxiliary_inbounds_v1"}
+var Capabilities = []string{protocol.SpeedLimitUnsupportedCapability, protocol.ActiveIPLimitUnsupportedCapability, protocol.AutonomousCadenceCapability, protocol.AbusePolicyCapability, protocol.AbuseBreakdownCapability, protocol.AbuseTierEventsCapability, protocol.TrafficWALCapability, protocol.BatchIDDedupeCapability, protocol.FingerprintCapability, protocol.EIMNATCapability, protocol.PerUserEIMNATCapability, protocol.BuiltinBlockOutboundCapability, protocol.CertificateLifecycleCapability, protocol.FirewallPortRangesCapability, protocol.AutomaticLeaseCapability, protocol.ActivityObservationsCapability, protocol.TrafficStreamCapability, protocol.ReportFramingCapability, protocol.OpenConnectionsCapability, protocol.ComputePoolCapability, protocol.BuiltinDDNSCapability, protocol.DDNSChangesCapability, protocol.CompactTelemetryCapability, "incremental_reload_v1", "member_source_whitelist_v1", "firewall_master_observation_v1", "telegram_identity_rekey_v1", "native_hot_reload_v1", "activation_commands_v1", "update_transaction_v1", "firewall_cidr_exemptions_v1", "source_geoip_stream_v1", "disk_firewall_sources_v1", "node_file_certificates_v1", "xtables_compat_snapshot_v1", "host_firewall_ownership_v1", "sampled_activity_v1", "transit_credentials_v1", "source_geoip_firewall_v1", "shared_domain_blocks_v1", "geodata_interval_v1", "native_firewall_v1", "firewall_control_v1", "native_xray", "multi_inbound", "tcp_udp_limits", "session_revocation", "traffic_ack", "certificates", "ddns", "xray_scoped_dns_v1", "geodata", "nftables", "port_forward", "metrics", "logs", "peer_speedtest", "torrent_ban", "signed_updates", "traffic_periods_v1", "measured_user_rates", "authorization_expiry", "member_outbound_guards", "traffic_period_barriers_v1", "config_validation_v1", "volatile_connection_controls_v1", "native_auxiliary_inbounds_v1"}

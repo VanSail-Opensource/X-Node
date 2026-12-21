@@ -11,7 +11,7 @@ import (
 func identityIPUser(id int, uuid string) protocol.User {
 	user := testUser()
 	user.ID, user.UUID, user.AccountingPeriod = id, uuid, "purchase-one"
-	user.ActiveIPLimit, user.ConnectionLimit = 0, 0
+	user.ConnectionLimit = 0
 	return user
 }
 

@@ -30,4 +30,11 @@ func (c *cadence) update(config protocol.Config) {
 	}
 }
 
+func (c *cadence) setReportInterval(next time.Duration) {
+	if next > 0 && next != c.reportEvery {
+		c.report.Reset(next)
+		c.reportEvery = next
+	}
+}
+
 func (c *cadence) stop() { c.sample.Stop(); c.report.Stop() }

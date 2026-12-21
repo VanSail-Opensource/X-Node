@@ -6,6 +6,8 @@ import "time"
 // bounded to 30 seconds by the master, and must not consume the execution time.
 func CommandTimeout(name string) time.Duration {
 	switch name {
+	case AbuseInspectCommand:
+		return 10 * time.Second
 	case HourlyCreditInstallCommand, HourlyCreditAckCommand:
 		return 30 * time.Second
 	case HourlyCreditSealCommand:

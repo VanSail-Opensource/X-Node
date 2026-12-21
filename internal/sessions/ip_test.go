@@ -50,7 +50,7 @@ func TestMandatoryIPReportingAndScopedBlock(t *testing.T) {
 func TestLimitedStatusReasonAndScope(t *testing.T) {
 	r := New()
 	u := testUser()
-	u.ActiveIPLimit = 1
+	u.ConnectionLimit = 1
 	r.SetUsers([]protocol.User{u})
 	l, e := acquire(r, u, "192.0.2.1", "tcp")
 	if e != nil {
@@ -60,8 +60,8 @@ func TestLimitedStatusReasonAndScope(t *testing.T) {
 	l.Account(true, 1)
 	r.SampleActivity()
 	status := r.Summary().Status[1]
-	if !status.Limited || status.Reason != "active_ip_limit" || status.Scope != "new_ip" {
-		t.Fatal("IP threshold status wrong")
+	if !status.Limited || status.Reason != "connection_limit" || status.Scope != "new_connection" {
+		t.Fatal("connection limit status wrong")
 	}
 	u.BlockNew = true
 	r.SetUsers([]protocol.User{u})

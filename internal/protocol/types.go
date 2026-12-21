@@ -70,18 +70,15 @@ type User struct {
 	WhitelistedIPs   []string    `json:"whitelisted_ips,omitempty"`
 	UUID             string      `json:"uuid,omitempty"`
 	// Native client/account properties, keyed by inbound tag. Email and level are managed.
-	Credentials            map[string]json.RawMessage `json:"credentials,omitempty"`
-	TransitCredentials     []TransitCredential        `json:"transit_credentials,omitempty"`
-	InboundTags            []string                   `json:"inbound_tags"`
-	ActiveIPLimit          int                        `json:"active_ip_limit,omitempty"`
-	ConnectionLimit        int                        `json:"connection_limit,omitempty"`
-	SpeedLimitMbps         int                        `json:"speed_limit_mbps,omitempty"`
-	BurstSpeedLimitMbps    int                        `json:"burst_speed_limit_mbps,omitempty"`
-	SpeedLimitAfterSeconds int                        `json:"speed_limit_after_seconds,omitempty"`
-	SpeedLimitResetSeconds int                        `json:"speed_limit_reset_seconds,omitempty"`
-	BlockNew               bool                       `json:"block_new,omitempty"`
-	AccountingPeriod       string                     `json:"accounting_period,omitempty"`
-	ValidUntil             *time.Time                 `json:"valid_until,omitempty"`
+	Credentials        map[string]json.RawMessage `json:"credentials,omitempty"`
+	TransitCredentials []TransitCredential        `json:"transit_credentials,omitempty"`
+	InboundTags        []string                   `json:"inbound_tags"`
+	ConnectionLimit    int                        `json:"connection_limit,omitempty"`
+	BlockNew           bool                       `json:"block_new,omitempty"`
+	AccountingPeriod   string                     `json:"accounting_period,omitempty"`
+	ValidUntil         *time.Time                 `json:"valid_until,omitempty"`
+	FingerprintProfile string                     `json:"fingerprint_profile,omitempty"`
+	EIMNATEnabled      bool                       `json:"eim_nat_enabled,omitempty"`
 }
 
 // UserEmail binds authenticated transports to the current credential generation.
@@ -191,10 +188,7 @@ type UpdatePolicy struct {
 	Enabled bool   `json:"enabled"`
 	Version string `json:"version,omitempty"`
 }
-type TelemetryPolicy struct {
-	SampleSeconds int `json:"sample_seconds,omitempty"`
-	ReportSeconds int `json:"report_seconds,omitempty"`
-}
+type TelemetryPolicy struct{}
 type IPControl struct {
 	SourceIP     string `json:"source_ip"`
 	UserID       int    `json:"user_id,omitempty"`
@@ -213,21 +207,25 @@ type TorrentPolicy struct {
 }
 
 type Config struct {
-	BlockedDomains      []string               `json:"blocked_domains,omitempty"`
-	Xray                json.RawMessage        `json:"xray"`
-	Users               []User                 `json:"users"`
-	Providers           map[string]Provider    `json:"providers,omitempty"`
-	Certificates        map[string]Certificate `json:"certificates,omitempty"`
-	InboundCertificates map[string]string      `json:"inbound_certificates,omitempty"`
-	DDNS                []DDNSJob              `json:"ddns,omitempty"`
-	DNS                 DNSPolicy              `json:"dns,omitempty"`
-	Firewall            FirewallPolicy         `json:"firewall,omitempty"`
-	BlockedPorts        []PortRange            `json:"blocked_ports,omitempty"`
-	AssetHashes         map[string]string      `json:"asset_hashes,omitempty"`
-	Updates             UpdatePolicy           `json:"updates,omitempty"`
-	Telemetry           TelemetryPolicy        `json:"telemetry,omitempty"`
-	Torrent             TorrentPolicy          `json:"torrent,omitempty"`
-	MemberOutbounds     []string               `json:"member_outbounds,omitempty"`
+	BlockedDomains      []string                 `json:"blocked_domains,omitempty"`
+	Xray                json.RawMessage          `json:"xray"`
+	Users               []User                   `json:"users"`
+	Providers           map[string]Provider      `json:"providers,omitempty"`
+	Certificates        map[string]Certificate   `json:"certificates,omitempty"`
+	InboundCertificates map[string]string        `json:"inbound_certificates,omitempty"`
+	DDNS                []DDNSJob                `json:"ddns,omitempty"`
+	DNS                 DNSPolicy                `json:"dns,omitempty"`
+	Firewall            FirewallPolicy           `json:"firewall,omitempty"`
+	BlockedPorts        []PortRange              `json:"blocked_ports,omitempty"`
+	AssetHashes         map[string]string        `json:"asset_hashes,omitempty"`
+	Updates             UpdatePolicy             `json:"updates,omitempty"`
+	Telemetry           TelemetryPolicy          `json:"telemetry,omitempty"`
+	Torrent             TorrentPolicy            `json:"torrent,omitempty"`
+	MemberOutbounds     []string                 `json:"member_outbounds,omitempty"`
+	Features            map[string]FeatureConfig `json:"features,omitempty"`
+	AbusePolicy         *AbusePolicy             `json:"abuse_policy,omitempty"`
+	Warp                *WarpConfig              `json:"warp,omitempty"`
+	EIMNAT              *EIMNATConfig            `json:"eim_nat,omitempty"`
 }
 
 func ParseConfig(b []byte) (Config, error) {
@@ -273,7 +271,7 @@ func ValidateUsers(users []User) error {
 		if u.AccountingPeriod != "" && !ValidName(u.AccountingPeriod) || u.ValidUntil != nil && u.ValidUntil.IsZero() {
 			return errors.New("invalid user accounting period or expiration")
 		}
-		if u.ID <= 0 || ids[u.ID] || u.ActiveIPLimit < 0 || u.ConnectionLimit < 0 || u.SpeedLimitMbps < 0 || u.SpeedLimitMbps > 1000000 || u.BurstSpeedLimitMbps < 0 || u.BurstSpeedLimitMbps > 1000000 || u.BurstSpeedLimitMbps > 0 && (u.SpeedLimitMbps == 0 || u.BurstSpeedLimitMbps < u.SpeedLimitMbps) || u.SpeedLimitAfterSeconds < 0 || u.SpeedLimitAfterSeconds > 3600 || u.SpeedLimitResetSeconds < 0 || u.SpeedLimitResetSeconds > 3600 {
+		if u.ID <= 0 || ids[u.ID] || u.ConnectionLimit < 0 || !ValidFingerprintProfile(u.FingerprintProfile) {
 			return errors.New("invalid or duplicate user")
 		}
 		ids[u.ID] = true
@@ -370,8 +368,22 @@ func (c Config) Validate() error {
 			return errors.New("DNS interception requires explicit Xray DNS servers")
 		}
 	}
-	if c.Telemetry.SampleSeconds < 0 || c.Telemetry.SampleSeconds > 3600 || c.Telemetry.ReportSeconds < 0 || c.Telemetry.ReportSeconds > 3600 || c.Torrent.BanSeconds < 0 || c.Torrent.BanSeconds > 604800 {
+	if c.Torrent.BanSeconds < 0 || c.Torrent.BanSeconds > 604800 {
 		return errors.New("invalid interval")
+	}
+	if err := ValidateFeatures(c.Features); err != nil {
+		return err
+	}
+	if c.AbusePolicy != nil {
+		if err := c.AbusePolicy.Validate(); err != nil {
+			return err
+		}
+	}
+	if err := c.Warp.Validate(); err != nil {
+		return err
+	}
+	if err := c.EIMNAT.Validate(); err != nil {
+		return err
 	}
 	for _, ranges := range [][]PortRange{c.BlockedPorts} {
 		for _, r := range ranges {
@@ -456,16 +468,10 @@ func Clone[T any](value T) T {
 	return out
 }
 func (c Config) SampleInterval() time.Duration {
-	if c.Telemetry.SampleSeconds == 0 {
-		return time.Second
-	}
-	return time.Duration(c.Telemetry.SampleSeconds) * time.Second
+	return time.Second
 }
 func (c Config) ReportInterval() time.Duration {
-	if c.Telemetry.ReportSeconds == 0 {
-		return 2 * time.Second
-	}
-	return time.Duration(c.Telemetry.ReportSeconds) * time.Second
+	return DefaultTelemetryL1Seconds * time.Second
 }
 func (c Config) BanDuration() time.Duration {
 	if c.Torrent.BanSeconds == 0 {

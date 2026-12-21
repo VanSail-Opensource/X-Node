@@ -11,6 +11,7 @@ func renderGlobals(c protocol.Config, root map[string]any) error {
 	if err := validateOutbounds(outs); err != nil {
 		return err
 	}
+	outs = appendBuiltinOutbounds(outs, c.Warp)
 	if c.Torrent.Enabled {
 		outs = append(outs, map[string]any{"tag": "_xnode_torrent", "protocol": "blackhole"})
 		routing, _ := root["routing"].(map[string]any)

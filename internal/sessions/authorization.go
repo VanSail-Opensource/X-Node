@@ -92,9 +92,6 @@ func (r *Registry) setUsers(users []protocol.User, replacements map[int]int) []r
 		if old == nil {
 			old = &userState{ips: map[string]int{}}
 		}
-		if old.speed.Load() == nil || !sameSpeed(old.policy, p) {
-			old.speed.Store(newSpeedPolicy(p))
-		}
 		next[p.ID] = old
 	}
 	var close []revokedLease

@@ -30,7 +30,7 @@ type activityHistory struct {
 // Closing a brief flow keeps evidence until the next configured sample. This
 // never touches disk, and no packet adds a map entry or takes the registry lock.
 func (h *activityHistory) close(lease *Lease) {
-	bytes := lease.bytes.Load()
+	bytes := lease.totalBytes()
 	if lease.transit || bytes <= lease.sampledBytes {
 		return
 	}

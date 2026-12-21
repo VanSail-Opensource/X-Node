@@ -33,7 +33,7 @@
             "name": "X-XNode-Telemetry",
             "required": false,
             "schema": {
-              "const": "compact-v1",
+              "const": "compact-v2",
               "type": "string"
             }
           },
@@ -147,7 +147,7 @@
               "X-XNode-Telemetry": {
                 "description": "Accepted telemetry format; compact also requires the agent hello capability.",
                 "schema": {
-                  "const": "compact-v1",
+                  "const": "compact-v2",
                   "type": "string"
                 }
               },
@@ -207,6 +207,8 @@
             "torrent.expired",
             "admission.rejected",
             "telemetry.compact",
+            "abuse.tier_transition",
+            "abuse.model_drift",
             "ddns.changes",
             "compute.claim",
             "compute.heartbeat",
@@ -263,7 +265,7 @@
     "capability": "report_zstd_l6_v1",
     "codec": "zstandard",
     "decodedLength": "uint32-big-endian",
-    "level": 6,
+    "level": 3,
     "magicHex": "584e5a01",
     "maxDecodedBytes": 16777216,
     "maxEncodedBytes": 16909312,

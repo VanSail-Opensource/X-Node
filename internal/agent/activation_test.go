@@ -49,7 +49,6 @@ func TestControlsAndAuxiliarySettingsBypassNativeActivation(t *testing.T) {
 	controls.BaseRevision = 1
 	a.Client.Incoming <- controls
 	await(t, func() bool { return a.Store.Snapshot().ConfigRevision == 2 })
-	c.Telemetry.SampleSeconds = 5
 	c.Updates.Enabled = false
 	c.Torrent.BanSeconds = 120
 	c.Users[0].WhitelistEnabled = true

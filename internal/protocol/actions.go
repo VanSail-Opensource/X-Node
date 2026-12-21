@@ -16,6 +16,7 @@ const (
 )
 
 var actionEffects = map[string]ActionEffect{
+	AbuseInspectCommand:        ObserveAction,
 	CertificateRunCommand:      UtilityAction,
 	HourlyCreditInstallCommand: UtilityAction,
 	HourlyCreditSealCommand:    UtilityAction,

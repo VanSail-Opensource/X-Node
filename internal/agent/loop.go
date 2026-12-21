@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/VanSail-Opensource/X-Node/internal/monitor"
 	"github.com/VanSail-Opensource/X-Node/internal/nlog"
 	"github.com/VanSail-Opensource/X-Node/internal/protocol"
 )
@@ -95,6 +96,9 @@ func (a *Agent) Run(ctx context.Context) error {
 			if e := a.captureTraffic(); e != nil {
 				return e
 			}
+			if wal := a.Store.WAL(); wal != nil {
+				_ = wal.Close()
+			}
 			return nil
 		case m := <-a.Client.Incoming:
 			a.handle(child, m)
@@ -105,6 +109,7 @@ func (a *Agent) Run(ctx context.Context) error {
 				a.compute.reset()
 			}
 			if connected {
+				a.telemetryV2.RequestKeyframe()
 				a.requestReports(reportStatus | reportPeriodic)
 			}
 		case event := <-a.bans:
@@ -151,20 +156,41 @@ func (a *Agent) Run(ctx context.Context) error {
 				a.requestReports(reportStatus | reportPeriodic)
 			}
 		case <-tick.C:
-			a.Registry.ExpireUsers(time.Now())
-			for _, id := range a.Registry.ExpireBans(time.Now()) {
+			now := time.Now()
+			_, pLevel, _ := a.pressure.Step(now, monitor.SamplePressure())
+			a.Registry.SetPressureLevel(pLevel)
+			if pLevel == pressureOrange {
+				a.Registry.EvictIdleByRisk(15*time.Second, 64)
+			} else if pLevel >= pressureRed {
+				a.Registry.EvictIdleByRisk(30*time.Second, 128)
+			}
+			if a.Abuse != nil {
+				interval := time.Duration(max(1, a.Abuse.Policy().EvalIntervalSeconds)) * time.Second
+				if now.Sub(a.lastAbuseEval) >= interval {
+					a.lastAbuseEval = now
+					a.Abuse.SetIsolateReady(a.desired.Warp != nil && a.desired.Warp.Enabled)
+					sum, _ := a.Abuse.Evaluate(now, a.Registry.ActiveClientCount)
+					a.lastAbuseSummary.Store(&sum)
+				}
+			}
+			a.Registry.ExpireUsers(now)
+			for _, id := range a.Registry.ExpireBans(now) {
 				if e := a.Store.Ban(id, time.Time{}); e != nil {
 					a.failStorage(e)
 				}
 				a.Client.Send(protocol.New("torrent.expired", "", 0, map[string]int{"user_id": id}), true)
 			}
-			if authorization, e := a.Store.ExpireIPBlocks(time.Now()); e != nil {
+			if authorization, e := a.Store.ExpireIPBlocks(now); e != nil {
 				a.failStorage(e)
 			} else if authorization.Sequence > 0 {
 				a.Registry.ApplyAuthorization(authorization)
 			}
+			if wal := a.Store.WAL(); wal != nil {
+				_ = wal.Flush()
+			}
 			a.periodic(child)
 		}
 		cadence.update(a.desired)
+		cadence.setReportInterval(time.Duration(a.pressure.TelemetryL1Seconds()) * time.Second)
 	}
 }

@@ -21,7 +21,7 @@ func Classify(old, next Config) Changes {
 		Certificates: !sameJSON(certificateInputs(old), certificateInputs(next)),
 		Assets:       !sameJSON(old.AssetHashes, next.AssetHashes) || (!bytes.Equal(old.Xray, next.Xray) && !sameJSON(assetPolicy(old.Xray), assetPolicy(next.Xray))),
 		Firewall:     !sameJSON(old.Firewall, next.Firewall),
-		Utilities:    !sameJSON([]any{old.Providers, old.DDNS, old.Updates, old.Telemetry}, []any{next.Providers, next.DDNS, next.Updates, next.Telemetry}),
+		Utilities:    !sameJSON([]any{old.Providers, old.DDNS, old.Updates, old.Telemetry, old.AbusePolicy}, []any{next.Providers, next.DDNS, next.Updates, next.Telemetry, next.AbusePolicy}),
 		Registry:     !sameJSON([]any{old.Users, old.BlockedPorts}, []any{next.Users, next.BlockedPorts}),
 	}
 	changes.Native = changes.Native || changes.Certificates || changes.Assets
@@ -49,6 +49,7 @@ func nativeSettings(c Config) Config {
 	c.DDNS = nil
 	c.Updates = UpdatePolicy{}
 	c.Telemetry = TelemetryPolicy{}
+	c.AbusePolicy = nil
 	c.Firewall = FirewallPolicy{}
 	c.BlockedPorts = nil
 	// Ban duration changes update the dispatch bridge, not Xray configuration.
@@ -70,7 +71,7 @@ func nativeFields(c Config) map[string]any {
 	if err := json.Unmarshal(b, &fields); err != nil {
 		return nil
 	}
-	for _, key := range []string{"users", "providers", "ddns", "updates", "telemetry", "firewall", "blocked_ports"} {
+	for _, key := range []string{"users", "providers", "ddns", "updates", "telemetry", "abuse_policy", "firewall", "blocked_ports"} {
 		delete(fields, key)
 	}
 	if native, ok := fields["xray"].(map[string]any); ok {
@@ -83,15 +84,12 @@ func nativeUser(u User) User {
 	u.WhitelistEnabled = false
 	u.WhitelistedIPs = nil
 	u.ReplacesID = 0
-	u.ActiveIPLimit = 0
 	u.ConnectionLimit = 0
-	u.SpeedLimitMbps = 0
-	u.BurstSpeedLimitMbps = 0
-	u.SpeedLimitAfterSeconds = 0
-	u.SpeedLimitResetSeconds = 0
 	u.BlockNew = false
 	u.AccountingPeriod = ""
 	u.ValidUntil = nil
+	u.FingerprintProfile = ""
+	u.EIMNATEnabled = false
 	return u
 }
 

@@ -97,11 +97,9 @@ const ActivityObservationsFormat = wire.ActivityObservationsFormat
 const MaxActivityObservations = wire.MaxActivityObservations
 
 type UserLimitStatus = wire.UserLimitStatus
-type UserSpeedStatus = wire.UserSpeedStatus
 type TelemetryReport = wire.TelemetryReport
 type CompactTelemetryReport = wire.CompactTelemetryReport
 type CompactUserMetrics = wire.CompactUserMetrics
-type CompactUserSpeed = wire.CompactUserSpeed
 type CompactUserRate = wire.CompactUserRate
 
 const CompactTelemetryCapability = wire.CompactTelemetryCapability

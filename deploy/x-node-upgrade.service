@@ -1,0 +1,10 @@
+[Unit]
+Description=X-Node signed binary upgrade helper (root oneshot)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/xnodectl upgrade-apply --state-dir /var/lib/x-node
+NoNewPrivileges=false
+PrivateTmp=true
+ProtectHome=true

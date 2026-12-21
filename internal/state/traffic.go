@@ -22,6 +22,9 @@ func (s *Store) TrafficReportHead(knownID string, seal bool) (batch *Batch, unch
 			return nil, false, err
 		}
 		head = s.pendingLocked()
+		if s.wal != nil && head != nil && head.StreamID != "" {
+			_ = s.wal.AppendSeal(batchSequence(head), head)
+		}
 	}
 	if head != nil && knownID != "" && head.ID == knownID {
 		return nil, true, nil
@@ -55,10 +58,14 @@ func (s *Store) Acknowledge(id string) (bool, error) {
 	if len(m.queue) == 0 || m.queue[0].ID != id {
 		return false, nil
 	}
-	m.queuedBytes -= trafficFootprint(m.queue[0])
+	acked := m.queue[0]
+	m.queuedBytes -= trafficFootprint(acked)
 	copy(m.queue, m.queue[1:])
 	m.queue[len(m.queue)-1] = nil
 	m.queue = m.queue[:len(m.queue)-1]
+	if s.wal != nil {
+		_ = s.wal.AppendAck(batchSequence(acked))
+	}
 	return true, nil
 }
 

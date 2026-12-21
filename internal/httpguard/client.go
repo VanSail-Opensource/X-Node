@@ -5,9 +5,18 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/netip"
+	"time"
 )
 
 var errRequest = errors.New("guarded HTTPS request failed")
+
+// Options configures optional transport-level SSRF checks.
+// Zero value keeps BlockPrivateIPs true by default via DoWithOptions.
+type Options struct {
+	BlockPrivateIPs bool
+	SelfAddress     func(netip.Addr) bool
+}
 
 // Do validates the initial request and every redirect without modifying base.
 // It preserves the caller's transport, timeout and stricter redirect callbacks.
@@ -72,7 +81,10 @@ func Do(base *http.Client, request *http.Request, policy Policy) (*http.Response
 	}
 	transport := client.Transport
 	if transport == nil {
-		transport = http.DefaultTransport
+		cloned := http.DefaultTransport.(*http.Transport).Clone()
+		dialer := PublicDialer(15*time.Second, nil)
+		cloned.DialContext = dialer.DialContext
+		transport = cloned
 	}
 	client.Transport = &guardedTransport{base: transport, policy: &boundary}
 	response, err := client.Do(request)

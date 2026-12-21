@@ -75,15 +75,29 @@ func (s *Server) run(ctx context.Context, snapshot func() Snapshot) {
 	defer close(s.done)
 	stop := context.AfterFunc(ctx, func() { s.listener.Close() })
 	defer stop()
-	// One bounded response at a time avoids unbounded local connection workers.
+	// Bound concurrency to 4 workers with a 200ms write timeout so a stalled peer
+	// cannot block other status queries.
+	sem := make(chan struct{}, 4)
+	var wg sync.WaitGroup
+	defer wg.Wait()
 	for {
 		connection, err := s.listener.AcceptUnix()
 		if err != nil {
 			return
 		}
-		_ = connection.SetWriteDeadline(time.Now().Add(time.Second))
-		_ = json.NewEncoder(connection).Encode(snapshot())
-		_ = connection.Close()
+		select {
+		case sem <- struct{}{}:
+			wg.Add(1)
+			go func(conn *net.UnixConn) {
+				defer wg.Done()
+				defer func() { <-sem }()
+				_ = conn.SetWriteDeadline(time.Now().Add(200 * time.Millisecond))
+				_ = json.NewEncoder(conn).Encode(snapshot())
+				_ = conn.Close()
+			}(connection)
+		default:
+			_ = connection.Close()
+		}
 	}
 }
 

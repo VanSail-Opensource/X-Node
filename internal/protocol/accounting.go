@@ -18,6 +18,7 @@ type TrafficSample struct {
 // TrafficReport is an immutable journal batch. Samples replace legacy totals for billing.
 type TrafficReport struct {
 	ID                   string          `json:"id"`
+	BatchID              string          `json:"batch_id,omitempty"`
 	Traffic              Traffic         `json:"traffic"`
 	Samples              []TrafficSample `json:"samples,omitempty"`
 	StreamID             string          `json:"stream_id,omitempty"`

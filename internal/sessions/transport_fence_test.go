@@ -2,7 +2,6 @@ package sessions
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/VanSail-Opensource/X-Node/internal/protocol"
@@ -13,7 +12,7 @@ func TestExplicitIdentityRevocationFencesNativeTransport(t *testing.T) {
 	for _, mode := range []string{"set", "publish"} {
 		t.Run(mode, func(t *testing.T) {
 			r, user := New(), testUser()
-			user.ConnectionLimit, user.ActiveIPLimit = 0, 0
+			user.ConnectionLimit = 0
 			user.WhitelistEnabled = true
 			user.WhitelistedIPs = []string{"192.0.2.1", "192.0.2.2"}
 			var revision uint64
@@ -67,17 +66,5 @@ func TestExplicitIdentityRevocationFencesNativeTransport(t *testing.T) {
 				t.Fatalf("explicit revocation must fence only the active invalidated transport once: %d/%d/%d/%d", renewedFences, retainedFences, removedFences, completedFences)
 			}
 		})
-	}
-}
-
-func TestUnlimitedSpeedPolicyStopsCancelledTransfers(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	policy := newSpeedPolicy(protocol.User{})
-	if err := policy.wait(ctx, 128); err != nil {
-		t.Fatal(err)
-	}
-	cancel()
-	if err := policy.wait(ctx, 128); !errors.Is(err, context.Canceled) {
-		t.Fatalf("cancelled unlimited transfer returned %v", err)
 	}
 }

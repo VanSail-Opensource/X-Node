@@ -13,10 +13,10 @@ func telemetryContract(dir string, api, async map[string]any) {
 	path["responses"].(map[string]any)["101"].(map[string]any)["headers"] = map[string]any{protocol.TelemetryFormatHeader: map[string]any{"description": "Accepted telemetry format; compact also requires the agent hello capability.", "schema": map[string]any{"type": "string", "const": protocol.CompactTelemetryFormat}}}
 	path["responses"].(map[string]any)["101"].(map[string]any)["headers"].(map[string]any)[protocol.OpenConnectionsHeader] = map[string]any{"description": "Accepted total open client connection extension; also requires the agent hello capability.", "schema": map[string]any{"type": "string", "const": protocol.OpenConnectionsFormat}}
 	messages := path["x-websocket-messages"].(map[string]any)
-	messages["agentToMaster"] = append(messages["agentToMaster"].([]string), "telemetry.compact")
+	messages["agentToMaster"] = append(messages["agentToMaster"].([]string), "telemetry.compact", protocol.AbuseTierEventType, protocol.AbuseDriftEventType)
 	schema := protocol.Schema(protocol.CompactTelemetryReport{})
 	schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
-	schema["title"] = "Authoritative compact telemetry snapshot v1"
+	schema["title"] = "Keyframe+Delta compact telemetry v2"
 	properties := schema["properties"].(map[string]any)
 	rows := properties["u"].(map[string]any)["items"].(map[string]any)["properties"].(map[string]any)
 	rows["i"].(map[string]any)["minimum"] = 1

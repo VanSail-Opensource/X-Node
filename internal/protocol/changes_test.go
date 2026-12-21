@@ -80,10 +80,11 @@ func TestRegistryUtilityAndFirewallChangesDoNotCompileNative(t *testing.T) {
 	base := Config{Xray: json.RawMessage(`{"inbounds":[]}`), Users: []User{{ID: 1, UUID: "owner", InboundTags: []string{"paid"}}}}
 	cases := map[string]func(*Config){
 		"control":          func(c *Config) { c.Users[0].BlockNew = true },
-		"speed":            func(c *Config) { c.Users[0].SpeedLimitMbps = 10 },
+		"fingerprint":      func(c *Config) { c.Users[0].FingerprintProfile = FingerprintWin11 },
+		"eim_nat":          func(c *Config) { c.Users[0].EIMNATEnabled = true },
 		"ports":            func(c *Config) { c.BlockedPorts = []PortRange{{From: 80, To: 80}} },
 		"firewall":         func(c *Config) { c.Firewall.Enabled = true },
-		"telemetry":        func(c *Config) { c.Telemetry.SampleSeconds = 5 },
+		"abuse_policy":     func(c *Config) { p := DefaultAbusePolicy(); c.AbusePolicy = &p },
 		"update":           func(c *Config) { c.Updates.Enabled = true },
 		"ddns":             func(c *Config) { c.DDNS = []DDNSJob{{ID: "changed"}} },
 		"provider":         func(c *Config) { c.Providers = map[string]Provider{"unused": {Type: "cloudflare"}} },

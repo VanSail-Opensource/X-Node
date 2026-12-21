@@ -14,8 +14,8 @@ func benchmarkNativeConfig() Config {
 	for i := range c.Users {
 		c.Users[i] = User{
 			ID: i + 1, UUID: fmt.Sprintf("account-%d", i+1), InboundTags: []string{"paid"},
-			Credentials:    map[string]json.RawMessage{"paid": json.RawMessage(`{"limit":9007199254740993,"mode":"sample"}`)},
-			SpeedLimitMbps: 100, AccountingPeriod: "current",
+			Credentials:        map[string]json.RawMessage{"paid": json.RawMessage(`{"limit":9007199254740993,"mode":"sample"}`)},
+			FingerprintProfile: FingerprintWin11, AccountingPeriod: "current",
 		}
 	}
 	return c

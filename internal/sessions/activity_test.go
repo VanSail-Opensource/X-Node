@@ -11,7 +11,7 @@ func TestSampledActivityWithoutGrace(t *testing.T) {
 	for _, network := range []string{"tcp", "udp"} {
 		t.Run(network, func(t *testing.T) {
 			r, u := New(), testUser()
-			u.ConnectionLimit, u.ActiveIPLimit = 1, 0
+			u.ConnectionLimit = 1
 			r.SetUsers([]protocol.User{u})
 			lease, err := acquire(r, u, "192.0.2.1", network)
 			if err != nil {

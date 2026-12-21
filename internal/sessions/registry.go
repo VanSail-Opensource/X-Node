@@ -14,7 +14,7 @@ import (
 )
 
 func New() *Registry {
-	return &Registry{prefix: state.ID(), users: map[int]*userState{}, connections: map[string]*Lease{}, bans: map[int]time.Time{}, rejects: map[string]uint64{}, epochs: map[string]string{}, ipBlocks: map[string]protocol.IPBlock{}}
+	return &Registry{prefix: state.ID(), users: map[int]*userState{}, connections: map[string]*Lease{}, bans: map[int]time.Time{}, rejects: map[string]uint64{}, epochs: map[string]string{}, ipBlocks: map[string]protocol.IPBlock{}, perUserSoftCap: defaultPerUserSoftCap}
 }
 func sameIdentity(a, b protocol.User) bool { return protocol.SameUserIdentity(a, b) }
 func eligible(u protocol.User, tag string) bool {
@@ -102,6 +102,8 @@ func (r *Registry) acquire(ctx context.Context, id int, identity, tag, ip, desti
 	switch {
 	case r.paused:
 		reason = "storage_backpressure"
+	case r.pressureLevel.Load() >= 3:
+		reason = "resource_pressure"
 	case r.resources >= 100000:
 		reason = "agent_capacity"
 	case u == nil || !valid:
@@ -120,25 +122,29 @@ func (r *Registry) acquire(ctx context.Context, id int, identity, tag, ip, desti
 		reason = "ip_temp_block"
 	case r.blocked(port, network):
 		reason = "blocked_port"
+	case !transit && r.pressureLevel.Load() >= 2 && u.abuseTier.Load() >= 2:
+		reason = "resource_pressure"
+	case !transit && u.abuseTier.Load() >= 4:
+		reason = "abuse_ban"
 	case !transit && u.policy.ConnectionLimit > 0 && u.clients >= u.policy.ConnectionLimit:
 		reason = "connection_limit"
-	case !transit && u.policy.ActiveIPLimit > 0 && u.ips[ip] == 0 && len(u.ips) >= u.policy.ActiveIPLimit:
-		reason = "active_ip_limit"
+	case !transit && r.perUserSoftCap > 0 && u.clients >= r.perUserSoftCap:
+		reason = "user_soft_capacity"
+	case !transit && !r.admitAbuseRate(u, time.Now()):
+		reason = "abuse_rate_limit"
 	}
 	if reason != "" {
 		r.rejects[reason]++
 		if r.OnReject != nil {
-			event := AdmissionEvent{UserID: id, Limited: true, Reason: reason, Scope: "new_connection"}
-			if reason == "active_ip_limit" {
-				event.Scope = "new_ip"
-			}
-			event.SourceIP = ip
+			event := AdmissionEvent{UserID: id, Limited: true, Reason: reason, Scope: "new_connection", SourceIP: ip}
 			rejection = &event
 		}
 		return nil, errors.New(reason)
 	}
 	r.sequence++
-	l := &Lease{Info: Connection{ID: fmt.Sprintf("%s:%d", r.prefix, r.sequence), UserID: id, InboundTag: tag, SourceIP: ip, Destination: destination, DestinationPort: port, Network: network, Started: time.Now().UTC()}, registry: r, user: u, cancel: cancel, identity: identity, transit: transit}
+	now := time.Now().UTC()
+	l := &Lease{Info: Connection{ID: fmt.Sprintf("%s:%d", r.prefix, r.sequence), UserID: id, InboundTag: tag, SourceIP: ip, Destination: destination, DestinationPort: port, Network: network, Started: now}, registry: r, user: u, cancel: cancel, identity: identity, transit: transit}
+	l.lastActiveUnix.Store(now.Unix())
 	if !transit {
 		l.nativeFence = fence
 	}

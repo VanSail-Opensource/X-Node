@@ -53,6 +53,11 @@ func (b *policyPlan) ipv6Link() {
 }
 
 func (b *policyPlan) networkEssentials(_ bool) {
+	// Rate-limit PMTUD ICMP errors (IPv4 Frag Needed type 3, IPv6 Packet Too Big type 2)
+	// before any invalid-state drop so conditional notrack never creates PMTUD blackholes.
+	pmtudLimit := expressions{&expr.Limit{Type: expr.LimitTypePkts, Rate: 100, Unit: expr.LimitTimeSecond, Burst: 100}}
+	b.add("input", "icmp-pmtud", icmp(false, 3), pmtudLimit, accept())
+	b.add("input", "icmpv6-pmtud", icmp(true, 2), pmtudLimit, accept())
 	for _, kind := range []byte{3, 11, 12} {
 		b.add("input", fmt.Sprintf("icmp-error-%d", kind), icmp(false, kind), accept())
 	}
@@ -61,7 +66,10 @@ func (b *policyPlan) networkEssentials(_ bool) {
 	}
 	b.add("input", "icmp-block", family(false), l4(unix.IPPROTO_ICMP), b.eventDrop("icmp_probe"))
 	b.add("input", "icmpv6-block", family(true), l4(unix.IPPROTO_ICMPV6), b.eventDrop("icmp_probe"))
+	// Never apply new-not-syn to untracked packets (conditional notrack direct listeners).
 	b.add("input", "new-not-syn", ctState(expr.CtStateBitNEW, false), flags(0x17, 2, true), b.eventDrop("invalid_packet"))
+	b.add("input", "untracked-tcp-syn-limit", ctState(expr.CtStateBitUNTRACKED, false), b.portSet(unix.IPPROTO_TCP, "tcp_ports", false), flags(0x17, 2, false), expressions{&expr.Limit{Type: expr.LimitTypePkts, Rate: 200, Unit: expr.LimitTimeSecond, Burst: 200}}, accept())
+	b.add("input", "untracked-udp-open", ctState(expr.CtStateBitUNTRACKED, false), b.portSet(unix.IPPROTO_UDP, "udp_ports", false), accept())
 	b.add("input", "dhcpv4", family(false), port(unix.IPPROTO_UDP, 67, false), port(unix.IPPROTO_UDP, 68, true), accept())
 	b.add("input", "dhcpv6", family(true), port(unix.IPPROTO_UDP, 547, false), port(unix.IPPROTO_UDP, 546, true), accept())
 	b.add("input", "tcp-closed", b.portSet(unix.IPPROTO_TCP, "tcp_ports", true), goTo("blocked"))

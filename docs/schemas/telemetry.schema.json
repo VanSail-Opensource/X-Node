@@ -2,8 +2,39 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "abuse": {
+      "additionalProperties": false,
+      "properties": {
+        "drift_tripped": {
+          "type": "boolean"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "policy_version": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tier_counts": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "tier_counts",
+        "policy_version",
+        "mode"
+      ],
+      "type": "object"
+    },
     "agent_id": {
       "type": "string"
+    },
+    "base_keyframe_seq": {
+      "minimum": 0,
+      "type": "integer"
     },
     "boot_id": {
       "type": "string"
@@ -18,14 +49,45 @@
     "connected": {
       "type": "boolean"
     },
+    "full": {
+      "type": "boolean"
+    },
     "liveness": {
       "type": "boolean"
     },
     "machine": {
       "type": "object"
     },
+    "pressure": {
+      "additionalProperties": false,
+      "properties": {
+        "ct_pct": {
+          "type": "number"
+        },
+        "fd_pct": {
+          "type": "number"
+        },
+        "level": {
+          "type": "string"
+        },
+        "psi_mem": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "ct_pct",
+        "fd_pct",
+        "psi_mem",
+        "level"
+      ],
+      "type": "object"
+    },
     "ready": {
       "type": "boolean"
+    },
+    "seq": {
+      "minimum": 0,
+      "type": "integer"
     },
     "synchronized": {
       "type": "boolean"
@@ -41,6 +103,27 @@
     "users": {
       "additionalProperties": false,
       "properties": {
+        "abuse": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "score_bps": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "tier": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "score_bps",
+              "tier"
+            ],
+            "type": "object"
+          },
+          "type": "object"
+        },
         "active_ip_observations": {
           "items": {
             "additionalProperties": false,
@@ -90,6 +173,12 @@
           "pattern": "^[0-9]+$",
           "type": "string"
         },
+        "offline": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
         "rates": {
           "additionalProperties": {
             "additionalProperties": false,
@@ -123,33 +212,6 @@
         "sampled_at": {
           "format": "date-time",
           "type": "string"
-        },
-        "speed": {
-          "additionalProperties": {
-            "additionalProperties": false,
-            "properties": {
-              "active_mbps": {
-                "type": "integer"
-              },
-              "burst_mbps": {
-                "type": "integer"
-              },
-              "limited": {
-                "type": "boolean"
-              },
-              "normal_mbps": {
-                "type": "integer"
-              }
-            },
-            "required": [
-              "normal_mbps",
-              "burst_mbps",
-              "limited",
-              "active_mbps"
-            ],
-            "type": "object"
-          },
-          "type": "object"
         },
         "status": {
           "additionalProperties": {
@@ -187,8 +249,7 @@
       "required": [
         "connections",
         "rejections",
-        "status",
-        "speed"
+        "status"
       ],
       "type": "object"
     }

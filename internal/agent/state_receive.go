@@ -13,6 +13,34 @@ func (a *Agent) handle(ctx context.Context, m protocol.Message) {
 		a.Client.Send(protocol.New("error", m.ID, m.Revision, map[string]string{"error": a.Logs.Redact(e.Error())}), true)
 	}
 	switch m.Type {
+	case protocol.TelemetryResyncType:
+		a.telemetryV2.RequestKeyframe()
+		a.sendStatus()
+		return
+	case protocol.AbusePolicyUpdateType:
+		var policy protocol.AbusePolicy
+		if err := protocol.Decode(m.Data, &policy); err != nil {
+			fail(err)
+			return
+		}
+		if err := a.Abuse.UpdatePolicy(policy); err != nil {
+			fail(err)
+			return
+		}
+		a.desired.AbusePolicy = &policy
+		return
+	case protocol.AbuseOverrideType:
+		var args protocol.AbuseOverrideArgs
+		if err := protocol.Decode(m.Data, &args); err != nil {
+			fail(err)
+			return
+		}
+		if args.UserID <= 0 {
+			fail(errors.New("invalid override user_id"))
+			return
+		}
+		a.Abuse.Override(args, time.Now().UTC())
+		return
 	case "hourly.grant":
 		if err := a.receiveHourly(m); err != nil {
 			fail(err)
@@ -143,6 +171,9 @@ func (a *Agent) handle(ctx context.Context, m protocol.Message) {
 		a.registerSecrets(c)
 		a.Registry.ApplyAuthorization(authorization)
 		a.Registry.SetPorts(c.BlockedPorts)
+		if c.AbusePolicy != nil && a.Abuse != nil {
+			_ = a.Abuse.UpdatePolicy(*c.AbusePolicy)
+		}
 		a.Sampler.Interval(c.SampleInterval())
 		changes := protocol.Classify(a.desired, c)
 		a.desired = c

@@ -18,13 +18,17 @@ func (r *Registry) Summary() Summary {
 		TotalConnections: map[int]int{},
 		Rejections:       maps.Clone(r.rejects),
 		Status:           make(map[int]LimitStatus, len(r.users)),
-		Speed:            make(map[int]SpeedStatus, len(r.users)),
 		Rates:            maps.Clone(r.rates),
+		Abuse:            make(map[int]protocol.UserAbuseStatus, len(r.users)),
 		ActiveIPs:        map[int][]string{},
 	}
 	r.activityHistory.snapshot(&s)
 	for id, u := range r.users {
-		s.Speed[id] = u.speed.Load().status()
+		score := uint16(u.abuseScoreBps.Load())
+		tier := uint8(u.abuseTier.Load())
+		if score != 0 || tier != 0 {
+			s.Abuse[id] = protocol.UserAbuseStatus{ScoreBps: score, Tier: tier}
+		}
 		if u.clients > 0 {
 			s.TotalConnections[id] = u.clients
 		}
@@ -54,10 +58,12 @@ func (r *Registry) Summary() Summary {
 		case u.policy.ConnectionLimit > 0 && u.clients >= u.policy.ConnectionLimit:
 			status.Limited = true
 			status.Reason = "connection_limit"
-		case u.policy.ActiveIPLimit > 0 && len(u.ips) >= u.policy.ActiveIPLimit:
+		case r.pressureLevel.Load() >= 3:
 			status.Limited = true
-			status.Reason = "active_ip_limit"
-			status.Scope = "new_ip"
+			status.Reason = "resource_pressure"
+		case u.abuseTier.Load() >= 4:
+			status.Limited = true
+			status.Reason = "abuse_ban"
 		}
 		if status.Scope == "" {
 			status.Scope = "new_connection"

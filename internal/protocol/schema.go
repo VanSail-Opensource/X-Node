@@ -75,12 +75,14 @@ func Schemas() map[string]any {
 	properties["id"].(map[string]any)["minimum"] = 1
 	properties["inbound_tags"].(map[string]any)["minItems"] = 1
 	properties["inbound_tags"].(map[string]any)["uniqueItems"] = true
-	for _, name := range []string{"active_ip_limit", "connection_limit", "speed_limit_mbps", "burst_speed_limit_mbps", "speed_limit_after_seconds", "speed_limit_reset_seconds"} {
-		properties[name].(map[string]any)["minimum"] = 0
-	}
+	properties["connection_limit"].(map[string]any)["minimum"] = 0
+	properties["fingerprint_profile"] = map[string]any{"type": "string", "enum": []string{"", FingerprintOff, FingerprintWin11, FingerprintMacOS, FingerprintAndroidCellular}}
 	user["anyOf"] = []any{map[string]any{"required": []string{"uuid"}}, map[string]any{"required": []string{"credentials"}}}
 	root["properties"].(map[string]any)["users"].(map[string]any)["items"] = user
 	types := map[string]any{"state.sync": root, "config.apply": root, "users.sync": Schema(UsersSync{}), "users.delta": Schema(UsersDelta{}), "user.controls": Schema(UserControls{}), "firewall.events.ack": Schema(FirewallEventAck{}), "traffic.ack": map[string]any{"type": "object", "required": []string{"id"}, "properties": map[string]any{"id": map[string]any{"type": "string"}}, "additionalProperties": false}, "command": map[string]any{"type": "object", "required": []string{"name"}, "properties": map[string]any{"name": map[string]any{"type": "string", "enum": CommandNames}, "args": map[string]any{"type": "object"}}, "additionalProperties": false}, "command.cancel": map[string]any{"type": "object", "required": []string{"id"}, "properties": map[string]any{"id": map[string]any{"type": "string"}}, "additionalProperties": false}}
+	types[TelemetryResyncType] = Schema(TelemetryResyncArgs{})
+	types[AbusePolicyUpdateType] = Schema(AbusePolicy{})
+	types[AbuseOverrideType] = Schema(AbuseOverrideArgs{})
 	types["compute.announce"] = Schema(ComputeAnnouncement{})
 	types["compute.grant"] = Schema(ComputeGrant{})
 	types["compute.ack"] = Schema(ComputeSignal{})
@@ -91,6 +93,7 @@ func Schemas() map[string]any {
 	command["allOf"] = []any{map[string]any{"if": map[string]any{"properties": map[string]any{"name": map[string]any{"const": "runtime.reload"}}}, "then": map[string]any{"properties": map[string]any{"args": Schema(RuntimeReloadArgs{})}}}}
 	leaseArgs := AutomaticLeaseSchema()
 	command["allOf"] = append(command["allOf"].([]any), map[string]any{"if": map[string]any{"properties": map[string]any{"name": map[string]any{"const": AutomaticLeaseCommand}}}, "then": map[string]any{"properties": map[string]any{"args": leaseArgs}, "required": []string{"args"}}})
+	command["allOf"] = append(command["allOf"].([]any), map[string]any{"if": map[string]any{"properties": map[string]any{"name": map[string]any{"const": AbuseInspectCommand}}}, "then": map[string]any{"properties": map[string]any{"args": Schema(AbuseInspectArgs{})}, "required": []string{"args"}}})
 	addHourlyCommandSchemas(command)
 	addCertificateCommandSchema(command)
 	variants := []any{}
@@ -108,5 +111,5 @@ func Schemas() map[string]any {
 	return map[string]any{"config": root, "master_message": messages}
 }
 
-var MasterMessageTypes = []string{"hourly.grant", "compute.announce", "compute.grant", "compute.ack", "compute.cancel", "ddns.changes.ack", "firewall.events.ack", "state.sync", "config.apply", "users.sync", "users.delta", "user.controls", "traffic.ack", "command", "command.cancel"}
-var CommandNames = []string{CertificateRunCommand, HourlyCreditInstallCommand, HourlyCreditSealCommand, HourlyCreditAckCommand, AutomaticLeaseCommand, "firewall.protected.sync", "firewall.geoip.sync", "firewall.bans.sync", "firewall.bans.update", "firewall.bans.get", "connections.list", "connections.close", "users.active_ips", "ips.control", "metrics.get", "jobs.list", "firewall.status", "firewall.confirm", "firewall.apply", "speedtest", "update.check", "update.status", "update.install", "update.rollback", "runtime.reload", "geodata.refresh", "ddns.run", "certificates.get", "traffic.flush", "config.validate"}
+var MasterMessageTypes = []string{TelemetryResyncType, AbusePolicyUpdateType, AbuseOverrideType, "hourly.grant", "compute.announce", "compute.grant", "compute.ack", "compute.cancel", "ddns.changes.ack", "firewall.events.ack", "state.sync", "config.apply", "users.sync", "users.delta", "user.controls", "traffic.ack", "command", "command.cancel"}
+var CommandNames = []string{AbuseInspectCommand, CertificateRunCommand, HourlyCreditInstallCommand, HourlyCreditSealCommand, HourlyCreditAckCommand, AutomaticLeaseCommand, "firewall.protected.sync", "firewall.geoip.sync", "firewall.bans.sync", "firewall.bans.update", "firewall.bans.get", "connections.list", "connections.close", "users.active_ips", "ips.control", "metrics.get", "jobs.list", "firewall.status", "firewall.confirm", "firewall.apply", "speedtest", "update.check", "update.status", "update.install", "update.rollback", "runtime.reload", "geodata.refresh", "ddns.run", "certificates.get", "traffic.flush", "config.validate"}

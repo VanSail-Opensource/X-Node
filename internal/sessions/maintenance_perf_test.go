@@ -88,7 +88,7 @@ func BenchmarkRegistryPayloadSpeedLookup(b *testing.B) {
 	b.ResetTimer()
 	b.RunParallel(func(pb *testing.PB) {
 		for pb.Next() {
-			_ = lease.Wait(ctx, 2048)
+			lease.Account(true, 2048)
 		}
 	})
 }

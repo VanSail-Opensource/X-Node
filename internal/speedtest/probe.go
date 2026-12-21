@@ -29,8 +29,19 @@ type Result struct {
 	DurationMillis int64     `json:"duration_millis"`
 }
 
+var probeSlot = make(chan struct{}, 1)
+
 func Run(ctx context.Context, request Request, progress func(string)) (Result, error) {
 	var result Result
+	select {
+	case probeSlot <- struct{}{}:
+		defer func() { <-probeSlot }()
+	default:
+		return result, errors.New("another speedtest probe is already running")
+	}
+	if err := checkAvailableMemory(); err != nil {
+		return result, err
+	}
 	for _, raw := range []string{request.DownloadURL, request.UploadURL} {
 		if _, e := httpguard.HTTPSURL(raw); e != nil {
 			return result, errors.New("speedtest endpoints require HTTPS")

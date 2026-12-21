@@ -12,7 +12,7 @@ import (
 const ReportFramingCapability = "report_zstd_l6_v1"
 const ReportFramingHeader = "X-XNode-Reports"
 const ZstdReportFraming = "zstd-l6-v1"
-const ReportZstdLevel = 6
+const ReportZstdLevel = 3
 const MaxReportFrameBytes = MaxFrameBytes + MaxFrameBytes/128 + 1024
 const reportWindowBytes = 1 << 20
 const retainedReportBytes = 512 << 10

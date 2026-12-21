@@ -28,13 +28,13 @@ func (c *measuredSocket) Write(data []byte) (int, error) {
 }
 
 func telemetryWireFixture() protocol.TelemetryReport {
-	r := protocol.TelemetryReport{AgentID: "agent", BootID: "boot", Time: time.Unix(0, 0).UTC(), Connected: true, Liveness: true, Ready: true, Synchronized: true, Users: protocol.UserMetrics{Connections: map[int]int{}, Status: map[int]protocol.UserLimitStatus{}, Speed: map[int]protocol.UserSpeedStatus{}, Rates: map[int]protocol.UserRate{}}}
+	r := protocol.TelemetryReport{AgentID: "agent", BootID: "boot", Time: time.Unix(0, 0).UTC(), Connected: true, Liveness: true, Ready: true, Synchronized: true, Users: protocol.UserMetrics{Connections: map[int]int{}, Status: map[int]protocol.UserLimitStatus{}, Rates: map[int]protocol.UserRate{}, Abuse: map[int]protocol.UserAbuseStatus{}}}
 	for id := 1; id <= 1000; id++ {
 		r.Users.Status[id] = protocol.UserLimitStatus{UserID: id, Scope: "new_connection"}
-		r.Users.Speed[id] = protocol.UserSpeedStatus{NormalMbps: 10, BurstMbps: 20, ActiveMbps: 20}
 		if id%10 == 0 {
 			r.Users.Connections[id] = 2
-			r.Users.Rates[id] = protocol.UserRate{UploadBytesPerSecond: 100, DownloadBytesPerSecond: 200, SampleSeconds: 1}
+			r.Users.Rates[id] = protocol.UserRate{UploadBytesPerSecond: 100, DownloadBytesPerSecond: 200, SampleSeconds: 5}
+			r.Users.Abuse[id] = protocol.UserAbuseStatus{ScoreBps: 1800, Tier: 0}
 		}
 	}
 	return r

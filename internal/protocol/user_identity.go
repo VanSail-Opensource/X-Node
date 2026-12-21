@@ -21,10 +21,10 @@ func userIdentity(user User) User {
 	user.ID, user.ReplacesID = 0, 0
 	user.WhitelistEnabled, user.WhitelistedIPs = false, nil
 	user.TransitCredentials, user.ValidUntil, user.InboundTags = nil, nil, nil
-	user.ActiveIPLimit, user.ConnectionLimit = 0, 0
-	user.SpeedLimitMbps, user.BurstSpeedLimitMbps = 0, 0
-	user.SpeedLimitAfterSeconds, user.SpeedLimitResetSeconds = 0, 0
+	user.ConnectionLimit = 0
 	user.BlockNew = false
+	user.FingerprintProfile = ""
+	user.EIMNATEnabled = false
 	return user
 }
 

@@ -3,6 +3,7 @@ package state
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"os"
@@ -36,8 +37,11 @@ type Store struct {
 	mu                    sync.Mutex
 	path                  string
 	data                  Data
+	lastPersistedHash     [32]byte
+	hasPersistedHash      bool
 	authorizationSequence uint64        // Process-local ordering, never persisted.
 	traffic               memoryTraffic // New usage never enters Data or its persistence path.
+	wal                   *TrafficWAL
 }
 
 func ID() string {
@@ -87,6 +91,9 @@ func Open(dir string) (*Store, error) {
 	if err := s.openTraffic(); err != nil {
 		return nil, err
 	}
+	if wal, err := OpenTrafficWAL(filepath.Join(dir, "traffic_wal")); err == nil {
+		s.wal = wal
+	}
 	s.authorizationSequence = 1
 	return s, nil
 }
@@ -114,7 +121,16 @@ func (s *Store) persist(d Data) error {
 	if len(b) > MaxStoreBytes {
 		return errors.New("durable state capacity exhausted")
 	}
-	return AtomicWrite(s.path, b, 0600)
+	sum := sha256.Sum256(b)
+	if s.hasPersistedHash && sum == s.lastPersistedHash {
+		return nil
+	}
+	if err := AtomicWrite(s.path, b, 0600); err != nil {
+		return err
+	}
+	s.lastPersistedHash = sum
+	s.hasPersistedHash = true
+	return nil
 }
 func (s *Store) Ban(id int, until time.Time) error {
 	return s.change(func(d *Data) error {

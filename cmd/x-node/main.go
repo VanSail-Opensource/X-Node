@@ -46,6 +46,7 @@ func main() {
 	if e := host.CheckRequirements(); e != nil {
 		fail(e.Error())
 	}
+	host.ApplyDynamicMemoryLimit()
 	bootstrap, e := config.Load(*path)
 	if e != nil {
 		fail(e.Error())

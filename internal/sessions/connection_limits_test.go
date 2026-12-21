@@ -11,7 +11,7 @@ import (
 
 func TestClientReservationSurvivesPolicyChangesAndReleasesOnce(t *testing.T) {
 	r, user := New(), testUser()
-	user.ConnectionLimit, user.ActiveIPLimit = 1, 0
+	user.ConnectionLimit = 1
 	r.SetUsers([]protocol.User{user})
 	lease, err := r.AcquireTracked(context.Background(), user.ID, protocol.UserEmail(user, "in"), "in", "192.0.2.1", "example.com:443", "tcp", 443, nil)
 	if err != nil {
@@ -46,7 +46,7 @@ func TestClientReservationSurvivesPolicyChangesAndReleasesOnce(t *testing.T) {
 
 func TestTransitDoesNotConsumeOrReleaseMemberSlots(t *testing.T) {
 	r, user := New(), testUser()
-	user.ConnectionLimit, user.ActiveIPLimit = 1, 1
+	user.ConnectionLimit = 1
 	binding := protocol.TransitCredential{SourceNodeID: "source-node", InboundTag: "in", Generation: "revision-1", Credential: json.RawMessage(`{"id":"550e8400-e29b-41d4-a716-446655440011"}`)}
 	user.TransitCredentials = []protocol.TransitCredential{binding}
 	r.SetUsers([]protocol.User{user})

@@ -17,7 +17,8 @@ func (r *Registry) SampleActivity() {
 	defer r.mu.Unlock()
 	next := activitySnapshot{map[string]bool{}, map[int]int{}, map[int]map[string]int{}}
 	for id, lease := range r.connections {
-		bytes := lease.bytes.Load()
+		lease.drain()
+		bytes := lease.totalBytes()
 		increased := bytes > lease.sampledBytes
 		lease.sampledBytes = bytes
 		if !increased || lease.transit {

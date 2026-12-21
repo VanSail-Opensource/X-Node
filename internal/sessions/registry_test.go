@@ -11,7 +11,7 @@ import (
 )
 
 func testUser() protocol.User {
-	return protocol.User{ID: 1, UUID: "550e8400-e29b-41d4-a716-446655440000", InboundTags: []string{"in"}, ActiveIPLimit: 2, ConnectionLimit: 5}
+	return protocol.User{ID: 1, UUID: "550e8400-e29b-41d4-a716-446655440000", InboundTags: []string{"in"}, ConnectionLimit: 5}
 }
 func acquire(r *Registry, u protocol.User, ip, network string) (*Lease, error) {
 	return r.Acquire(context.Background(), u.ID, protocol.UserEmail(u, "in"), "in", ip, "example.com:443", network, 443, nil)
@@ -40,7 +40,7 @@ func TestConcurrentAdmissionAndRelease(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
-	if accepted.Load() != int64(u.ConnectionLimit) || len(r.users[1].ips) > 2 || r.Summary().Connections[1] != 0 || r.Summary().TotalConnections[1] != u.ConnectionLimit {
+	if accepted.Load() != int64(u.ConnectionLimit) || r.Summary().Connections[1] != 0 || r.Summary().TotalConnections[1] != u.ConnectionLimit {
 		t.Fatal("admission exceeded limits")
 	}
 	for _, l := range leases {

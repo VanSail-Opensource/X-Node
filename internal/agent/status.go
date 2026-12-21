@@ -28,10 +28,17 @@ func (a *Agent) publishStatus() {
 	if err != nil {
 		nlog.Core().Warn("machine telemetry could not be encoded")
 	}
-	report := protocol.TelemetryReport{AgentID: d.AgentID, BootID: a.BootID, Time: time.Now().UTC(), Connected: a.Client.Connected(), Liveness: true, Ready: a.Runtime.Ready(), Synchronized: synchronized, ConfigRevision: d.ConfigRevision, Users: summary, Machine: machine, Certificates: telemetryJSON(a.Certificates.Status()), TransportDropped: a.Client.Dropped()}
+	now := time.Now().UTC()
+	pressure, _ := a.pressure.Current()
+	var abuseSum *protocol.AbuseSummary
+	if s := a.lastAbuseSummary.Load(); s != nil {
+		cp := *s
+		abuseSum = &cp
+	}
+	report := protocol.TelemetryReport{AgentID: d.AgentID, BootID: a.BootID, Time: now, Connected: a.Client.Connected(), Liveness: true, Ready: a.Runtime.Ready(), Synchronized: synchronized, ConfigRevision: d.ConfigRevision, Users: summary, Pressure: &pressure, Abuse: abuseSum, Machine: machine, Certificates: telemetryJSON(a.Certificates.Status()), TransportDropped: a.Client.Dropped()}
 	var message protocol.Message
 	if a.Client.CompactTelemetry() {
-		message = protocol.New("telemetry.compact", "", d.Revision, protocol.CompactTelemetry(report))
+		message = protocol.New("telemetry.compact", "", d.Revision, a.telemetryV2.BuildReport(report, now))
 	} else {
 		message = protocol.New("telemetry.report", "", d.Revision, report)
 	}

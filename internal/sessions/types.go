@@ -7,6 +7,7 @@ import (
 
 	"github.com/VanSail-Opensource/X-Node/internal/hourly"
 	"github.com/VanSail-Opensource/X-Node/internal/protocol"
+	"golang.org/x/sys/cpu"
 )
 
 type Connection struct {
@@ -26,7 +27,9 @@ type userState struct {
 	count            int
 	clients          int
 	handlers         int
-	speed            atomic.Pointer[speedPolicy]
+	abuseTier        atomic.Uint32
+	abuseScoreBps    atomic.Uint32
+	admissionTimes   []time.Time
 	upload, download atomic.Uint64
 }
 type Registry struct {
@@ -42,6 +45,8 @@ type Registry struct {
 	ports                 []protocol.PortRange
 	rejects               map[string]uint64
 	paused                bool
+	pressureLevel         atomic.Int32
+	perUserSoftCap        int
 	epochs                map[string]string
 	OnBan                 func(int, time.Time)
 	OnReject              func(AdmissionEvent)
@@ -76,7 +81,13 @@ type Lease struct {
 	identity                                 string
 	outbounds                                map[string]bool
 	transit                                  bool
-	bytes                                    atomic.Uint64
+	_                                        cpu.CacheLinePad
+	up                                       atomic.Uint64
+	down                                     atomic.Uint64
+	lastActiveUnix                           atomic.Int64
+	_                                        cpu.CacheLinePad
+	reportedUp                               atomic.Uint64
+	reportedDown                             atomic.Uint64
 	sampledBytes                             uint64
 	closed, nativeFinished, resourceReleased bool
 	hourlyBinding                            *hourly.BindingKey

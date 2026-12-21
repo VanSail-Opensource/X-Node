@@ -21,9 +21,8 @@ func TestSameUserIdentityKeepsCredentialAndAccountingBoundaries(t *testing.T) {
 	controls.WhitelistEnabled, controls.WhitelistedIPs = true, []string{"192.0.2.1"}
 	controls.TransitCredentials = []TransitCredential{{SourceNodeID: "new-peer", InboundTag: "in"}}
 	controls.ValidUntil, controls.InboundTags = &deadline, []string{"other"}
-	controls.ActiveIPLimit, controls.ConnectionLimit = 1, 2
-	controls.SpeedLimitMbps, controls.BurstSpeedLimitMbps = 3, 4
-	controls.SpeedLimitAfterSeconds, controls.SpeedLimitResetSeconds, controls.BlockNew = 5, 6, true
+	controls.ConnectionLimit = 2
+	controls.FingerprintProfile, controls.EIMNATEnabled, controls.BlockNew = FingerprintWin11, true, true
 	if !SameUserIdentity(base, controls) || !SameUserIdentity(controls, base) {
 		t.Fatal("mutable admission controls changed the shared identity predicate")
 	}

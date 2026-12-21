@@ -15,6 +15,36 @@ func (g *Guard) Run(ctx context.Context, send func(protocol.Message, bool) bool)
 	defer workers.Wait()
 	nextReport := time.Time{}
 	nextCleanup := time.Now().Add(time.Minute)
+	applyCh := make(chan uint64, 1)
+	var appliedGen uint64
+	var desiredGen uint64
+	workers.Add(1)
+	go func() {
+		defer workers.Done()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case gen := <-applyCh:
+				// Execute Netlink enforcement outside the tick loop's lock hold,
+				// serialized through this single applier goroutine with generation fencing.
+				g.mu.Lock()
+				if gen < appliedGen {
+					g.mu.Unlock()
+					continue
+				}
+				e := g.enforce(ctx)
+				appliedGen = gen
+				g.applying = false
+				if e != nil {
+					g.kernelError = "FIREWALL_SYNC_PENDING"
+				} else {
+					g.kernelError = ""
+				}
+				g.mu.Unlock()
+			}
+		}
+	}()
 	for {
 		select {
 		case <-ctx.Done():
@@ -38,19 +68,13 @@ func (g *Guard) Run(ctx context.Context, send func(protocol.Message, bool) bool)
 			}
 			if err == nil && (g.dirty || g.sourcesDirty) && !g.applying && g.enforcementDue(time.Now()) {
 				g.applying = true
-				workers.Add(1)
-				go func() {
-					defer workers.Done()
-					g.mu.Lock()
-					e := g.enforce(ctx)
+				desiredGen++
+				gen := desiredGen
+				select {
+				case applyCh <- gen:
+				default:
 					g.applying = false
-					if e != nil {
-						g.kernelError = "FIREWALL_SYNC_PENDING"
-					} else {
-						g.kernelError = ""
-					}
-					g.mu.Unlock()
-				}()
+				}
 			}
 			if err == nil && (g.journalBytes > 32<<20 || time.Since(g.compacted) > time.Hour) {
 				err = g.compact()

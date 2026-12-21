@@ -195,11 +195,7 @@
           "xray": {
             "inbounds": []
           },
-          "users": [],
-          "telemetry": {
-            "sample_seconds": 1,
-            "report_seconds": 5
-          }
+          "users": []
         }
       }
     },
@@ -296,23 +292,65 @@
     {
       "name": "telemetry.compact",
       "direction": "Agent → master",
-      "description": "Negotiated authoritative telemetry with consolidated user rows and default omission.",
-      "body": "## Negotiate before sending\nOffer `X-XNode-Telemetry: compact-v1` during the WebSocket upgrade and announce `compact_telemetry_v1` in agent.hello capabilities. Send this format only when the master echoes the header. Otherwise use telemetry.report.\n\n## Snapshot fields\nRoot fields are `a` agent ID, `b` boot ID, `t` timestamp, `c` connected, `l` liveness, `r` ready, `s` synchronized, `v` config revision, `u` users, `x` rejections, `m` machine, `k` certificates and `d` dropped frames. The explicit `u` array replaces all previous observations; an empty array clears them. Omitted optional values mean zero or the default, never retention.\n\nEach user row has positive `i` user ID, `c` sampled traffic-active connection count, negotiated `o` total open client count, optional opted-in `p` source IPs, `l` limited, `r` reason, `s` scope, `x` speed limits and `b` measured byte rates. Speed fields are `n` normal Mbps, `b` burst Mbps, `l` limited and `a` active Mbps. Rate fields are `u` upload bytes/second, `d` download bytes/second and positive `s` sample seconds. Omitted scope means new_connection. Inactive default users are omitted. See the [compact schema](schemas/telemetry-compact.schema.json).\n\n## Compression and accounting\nWhen per-message deflate is negotiated, report bodies of at least 1 KiB use fast compression. Expanded frames are bounded before JSON decoding. traffic.report retains exact integer payloads and its master-commit acknowledgement contract. New traffic is memory-only until committed by the master; it is independent of compact telemetry. Negotiated report_zstd_l6_v1 framing uses bounded Zstandard level 6 instead of per-message deflate.",
+      "description": "Negotiated Keyframe+Delta compact telemetry v2 with pressure and abuse status.",
+      "body": "## Negotiate before sending\nOffer `X-XNode-Telemetry: compact-v2` during the WebSocket upgrade and announce `compact_telemetry_v2` in agent.hello capabilities.\n\n## Keyframe and delta fields\nRoot fields add `seq`, `base_keyframe_seq`, `full`, `p` (node pressure: `ct_pct`, `fd_pct`, `psi_mem`, `level`), and `ab` (abuse summary: `tier_counts`, `policy_version`, `mode`, `drift_tripped`). Each user row removes speed caps (`x`) and IP lists (`p`) and adds `as` (risk score bps 0..10000), `at` (tier 0..4), and `off` (delta offline marker). See the [compact schema](schemas/telemetry-compact.schema.json).",
       "example": {
         "v": 1,
         "type": "telemetry.compact",
         "data": {
           "a": "node-1",
           "b": "boot-1",
-          "t": "2026-10-25T00:00:00Z",
+          "t": "2026-12-11T00:00:00Z",
+          "seq": 1,
+          "base_keyframe_seq": 1,
+          "full": true,
           "u": [
             {
               "i": 1,
-              "c": 2
+              "c": 2,
+              "as": 1800,
+              "at": 0
             }
           ]
         }
       }
+    },
+    {
+      "name": "telemetry.resync",
+      "direction": "Master → agent",
+      "description": "Request an immediate compact telemetry v2 Keyframe after a delta sequence gap.",
+      "body": "Sent when a master detects a missing delta sequence or base_keyframe_seq mismatch. The agent immediately emits a fresh full Keyframe.",
+      "example": {
+        "v": 1,
+        "type": "telemetry.resync",
+        "data": {
+          "reason": "sequence_gap"
+        }
+      }
+    },
+    {
+      "name": "config.abuse_policy",
+      "direction": "Master → agent",
+      "description": "Hot-update the validated anti-abuse risk scoring model and tier thresholds.",
+      "body": "Validates all weights, thresholds, half-lives, and durations before replacing the active policy with no shadow state or restart."
+    },
+    {
+      "name": "abuse.override",
+      "direction": "Master → agent",
+      "description": "Apply an administrative override (exempt, force_deescalate, unban, reset) for one user.",
+      "body": "Requires a positive user_id and action in {exempt, force_deescalate, unban, reset}. Emits an immediate abuse.tier_transition when the tier changes."
+    },
+    {
+      "name": "abuse.tier_transition",
+      "direction": "Agent → master",
+      "description": "Report an immediate user abuse tier escalation or de-escalation event on Lane 0.",
+      "body": "Drives the member Abuse Logs timeline (rolling last 10 entries per user on the master). Contains direction (escalate/deescalate), from_tier, to_tier, score_bps, optional hard_rule, action_summary, policy_version, and occurred_at."
+    },
+    {
+      "name": "abuse.model_drift",
+      "direction": "Agent → master",
+      "description": "Report activation or recovery of the global 5% abuse model drift circuit breaker.",
+      "body": "Triggered only when active_users >= drift_min_users and tier2plus >= max(5, drift_ratio * active_users). Hard rules remain enforced."
     },
     {
       "name": "ddns.changes",
@@ -1083,6 +1121,22 @@
             "until": "2026-11-05T00:00:00Z"
           }
         ]
+      }
+    },
+    {
+      "name": "abuse.inspect_user",
+      "description": "Return the latest raw behavioral features and EWMA calculation snapshot for one user.",
+      "body": "## On-demand abuse breakdown\nRequires abuse_breakdown_v1. Rate-limited to 20 req/s per node. Returns active:false when the user has no recent evaluation snapshot.",
+      "fields": [
+        [
+          "user_id",
+          "integer",
+          "Required",
+          "Positive numeric user ID to inspect."
+        ]
+      ],
+      "args": {
+        "user_id": 1024
       }
     }
   ]

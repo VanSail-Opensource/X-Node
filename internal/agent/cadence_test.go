@@ -8,28 +8,20 @@ import (
 	"github.com/VanSail-Opensource/X-Node/internal/protocol"
 )
 
-func TestSamplingAndReportingCadenceRemainIndependent(t *testing.T) {
+func TestAutonomousCadenceAndPressureBackoff(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		config := protocol.Config{Telemetry: protocol.TelemetryPolicy{SampleSeconds: 3, ReportSeconds: 7}}
-		cadence := newCadence(config)
+		cadence := newCadence(protocol.Config{})
 		defer cadence.stop()
 		start := time.Now()
-		for i := range 2 {
-			if at := <-cadence.sample.C; at.Sub(start) != time.Duration(i+1)*3*time.Second {
-				t.Fatal("sample drift", at.Sub(start))
-			}
-			cadence.update(config) // Unchanged control frames must not reset either tick.
+		if at := <-cadence.sample.C; at.Sub(start) != time.Second {
+			t.Fatal("default sample interval drifted", at.Sub(start))
 		}
-		if at := <-cadence.report.C; at.Sub(start) != 7*time.Second {
-			t.Fatal("report cadence changed with sampling", at.Sub(start))
+		if at := <-cadence.report.C; at.Sub(start) != protocol.DefaultTelemetryL1Seconds*time.Second {
+			t.Fatal("default L1 report interval drifted", at.Sub(start))
 		}
-		config.Telemetry.SampleSeconds, config.Telemetry.ReportSeconds = 2, 5
-		cadence.update(config)
-		if at := <-cadence.sample.C; at.Sub(start) != 9*time.Second {
-			t.Fatal("sample interval change not applied", at.Sub(start))
-		}
-		if at := <-cadence.report.C; at.Sub(start) != 12*time.Second {
-			t.Fatal("report interval change not applied", at.Sub(start))
+		cadence.setReportInterval(protocol.RedTelemetryL1Seconds * time.Second)
+		if at := <-cadence.report.C; at.Sub(start) != (protocol.DefaultTelemetryL1Seconds+protocol.RedTelemetryL1Seconds)*time.Second {
+			t.Fatal("red-pressure L1 backoff not applied", at.Sub(start))
 		}
 	})
 }

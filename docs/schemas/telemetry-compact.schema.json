@@ -5,8 +5,39 @@
     "a": {
       "type": "string"
     },
+    "ab": {
+      "additionalProperties": false,
+      "properties": {
+        "drift_tripped": {
+          "type": "boolean"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "policy_version": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tier_counts": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "tier_counts",
+        "policy_version",
+        "mode"
+      ],
+      "type": "object"
+    },
     "b": {
       "type": "string"
+    },
+    "base_keyframe_seq": {
+      "minimum": 0,
+      "type": "integer"
     },
     "c": {
       "type": "boolean"
@@ -14,6 +45,9 @@
     "d": {
       "minimum": 0,
       "type": "integer"
+    },
+    "full": {
+      "type": "boolean"
     },
     "h": {
       "items": {
@@ -58,6 +92,30 @@
     "m": {
       "type": "object"
     },
+    "p": {
+      "additionalProperties": false,
+      "properties": {
+        "ct_pct": {
+          "type": "number"
+        },
+        "fd_pct": {
+          "type": "number"
+        },
+        "level": {
+          "type": "string"
+        },
+        "psi_mem": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "ct_pct",
+        "fd_pct",
+        "psi_mem",
+        "level"
+      ],
+      "type": "object"
+    },
     "q": {
       "format": "date-time",
       "type": "string"
@@ -68,6 +126,10 @@
     "s": {
       "type": "boolean"
     },
+    "seq": {
+      "minimum": 0,
+      "type": "integer"
+    },
     "t": {
       "format": "date-time",
       "type": "string"
@@ -76,6 +138,14 @@
       "items": {
         "additionalProperties": false,
         "properties": {
+          "as": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "at": {
+            "minimum": 0,
+            "type": "integer"
+          },
           "b": {
             "additionalProperties": false,
             "properties": {
@@ -109,36 +179,14 @@
             "minimum": 0,
             "type": "integer"
           },
-          "p": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
+          "off": {
+            "type": "boolean"
           },
           "r": {
             "type": "string"
           },
           "s": {
             "type": "string"
-          },
-          "x": {
-            "additionalProperties": false,
-            "properties": {
-              "a": {
-                "type": "integer"
-              },
-              "b": {
-                "type": "integer"
-              },
-              "l": {
-                "type": "boolean"
-              },
-              "n": {
-                "type": "integer"
-              }
-            },
-            "required": [],
-            "type": "object"
           }
         },
         "required": [
@@ -166,6 +214,6 @@
     "t",
     "u"
   ],
-  "title": "Authoritative compact telemetry snapshot v1",
+  "title": "Keyframe+Delta compact telemetry v2",
   "type": "object"
 }

@@ -600,7 +600,7 @@
     "capability": "report_zstd_l6_v1",
     "codec": "zstandard",
     "decodedLength": "uint32-big-endian",
-    "level": 6,
+    "level": 3,
     "magicHex": "584e5a01",
     "maxDecodedBytes": 16777216,
     "maxEncodedBytes": 16909312,

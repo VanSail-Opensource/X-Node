@@ -69,13 +69,13 @@ func TestExpiredAuthorizationDeniesAdmissionAndClosesExistingStreams(t *testing.
 	lease.Close()
 }
 
-func TestMeasuredRatesAreSeparateFromSpeedCaps(t *testing.T) {
+func TestMeasuredRatesArePublishedPerPeriod(t *testing.T) {
 	registry, user := New(), testUser()
-	user.AccountingPeriod, user.SpeedLimitMbps = "period", 100
+	user.AccountingPeriod = "period"
 	registry.SetUsers([]protocol.User{user})
 	registry.SetRates(protocol.Traffic{user.ID: {2000, 6000}}, 2)
 	summary := registry.Summary()
-	if summary.Rates[user.ID].UploadBytesPerSecond != 1000 || summary.Rates[user.ID].DownloadBytesPerSecond != 3000 || summary.Speed[user.ID].NormalMbps != 100 {
-		t.Fatal("rates or cap units were confused")
+	if summary.Rates[user.ID].UploadBytesPerSecond != 1000 || summary.Rates[user.ID].DownloadBytesPerSecond != 3000 {
+		t.Fatal("rates were wrong")
 	}
 }

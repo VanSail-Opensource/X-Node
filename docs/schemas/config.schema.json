@@ -778,7 +778,12 @@
               "",
               "off",
               "win11",
+              "win11_cellular",
               "macos",
+              "macos_cellular",
+              "ios",
+              "ios_cellular",
+              "android",
               "android_cellular"
             ],
             "type": "string"

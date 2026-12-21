@@ -1,3 +1,18 @@
+# X-Node v2.0.42
+
+Adds `ios` and orthogonal `normal` / `cellular` MSS modes across all TCP/IP
+fingerprint profiles:
+
+- Supports `"off"`, `"win11"`, `"win11_cellular"`, `"macos"`,
+  `"macos_cellular"`, `"ios"`, `"ios_cellular"`, `"android"`, and
+  `"android_cellular"` (preserving full backward compatibility with
+  `"android_cellular"`).
+- Normal mode (Wi-Fi/Ethernet) sets `MSS=1460` (IPv4) / `1440` (IPv6);
+  cellular mode (4G/5G) sets `MSS=1360` (IPv4) / `1220` (IPv6).
+- Encodes OS ID in fwmark bits `24..26` (`1=win11`, `2=macos`, `3=android`,
+  `4=ios`) and the cellular MSS flag in bit `27` (`0x08000000`), and updates
+  the embedded `tcx_fingerprint.o` eBPF program accordingly.
+
 # X-Node v2.0.41
 
 Enables kernel-plane L2 eBPF `tcx/egress` TCP/IP fingerprint rewriting and

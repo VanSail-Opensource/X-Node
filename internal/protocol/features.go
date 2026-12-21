@@ -29,7 +29,12 @@ const (
 
 	FingerprintOff             = "off"
 	FingerprintWin11           = "win11"
+	FingerprintWin11Cellular   = "win11_cellular"
 	FingerprintMacOS           = "macos"
+	FingerprintMacOSCellular   = "macos_cellular"
+	FingerprintIOS             = "ios"
+	FingerprintIOSCellular     = "ios_cellular"
+	FingerprintAndroid         = "android"
 	FingerprintAndroidCellular = "android_cellular"
 
 	DefaultTelemetryL1Seconds = 5
@@ -68,7 +73,11 @@ type EIMNATConfig struct {
 
 func ValidFingerprintProfile(profile string) bool {
 	switch profile {
-	case "", FingerprintOff, FingerprintWin11, FingerprintMacOS, FingerprintAndroidCellular:
+	case "", FingerprintOff,
+		FingerprintWin11, FingerprintWin11Cellular,
+		FingerprintMacOS, FingerprintMacOSCellular,
+		FingerprintIOS, FingerprintIOSCellular,
+		FingerprintAndroid, FingerprintAndroidCellular:
 		return true
 	default:
 		return false
@@ -80,6 +89,31 @@ func NormalizeFingerprintProfile(profile string) string {
 		return FingerprintOff
 	}
 	return profile
+}
+
+// SplitFingerprintProfile separates a normalized profile string into its base
+// OS key ("off", "win11", "macos", "ios", "android") and whether cellular MSS applies.
+func SplitFingerprintProfile(profile string) (osName string, cellular bool) {
+	switch NormalizeFingerprintProfile(profile) {
+	case FingerprintWin11:
+		return FingerprintWin11, false
+	case FingerprintWin11Cellular:
+		return FingerprintWin11, true
+	case FingerprintMacOS:
+		return FingerprintMacOS, false
+	case FingerprintMacOSCellular:
+		return FingerprintMacOS, true
+	case FingerprintIOS:
+		return FingerprintIOS, false
+	case FingerprintIOSCellular:
+		return FingerprintIOS, true
+	case FingerprintAndroid:
+		return FingerprintAndroid, false
+	case FingerprintAndroidCellular:
+		return FingerprintAndroid, true
+	default:
+		return FingerprintOff, false
+	}
 }
 
 func ValidateFeatures(features map[string]FeatureConfig) error {

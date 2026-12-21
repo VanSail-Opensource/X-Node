@@ -76,7 +76,13 @@ func Schemas() map[string]any {
 	properties["inbound_tags"].(map[string]any)["minItems"] = 1
 	properties["inbound_tags"].(map[string]any)["uniqueItems"] = true
 	properties["connection_limit"].(map[string]any)["minimum"] = 0
-	properties["fingerprint_profile"] = map[string]any{"type": "string", "enum": []string{"", FingerprintOff, FingerprintWin11, FingerprintMacOS, FingerprintAndroidCellular}}
+	properties["fingerprint_profile"] = map[string]any{"type": "string", "enum": []string{
+		"", FingerprintOff,
+		FingerprintWin11, FingerprintWin11Cellular,
+		FingerprintMacOS, FingerprintMacOSCellular,
+		FingerprintIOS, FingerprintIOSCellular,
+		FingerprintAndroid, FingerprintAndroidCellular,
+	}}
 	user["anyOf"] = []any{map[string]any{"required": []string{"uuid"}}, map[string]any{"required": []string{"credentials"}}}
 	root["properties"].(map[string]any)["users"].(map[string]any)["items"] = user
 	types := map[string]any{"state.sync": root, "config.apply": root, "users.sync": Schema(UsersSync{}), "users.delta": Schema(UsersDelta{}), "user.controls": Schema(UserControls{}), "firewall.events.ack": Schema(FirewallEventAck{}), "traffic.ack": map[string]any{"type": "object", "required": []string{"id"}, "properties": map[string]any{"id": map[string]any{"type": "string"}}, "additionalProperties": false}, "command": map[string]any{"type": "object", "required": []string{"name"}, "properties": map[string]any{"name": map[string]any{"type": "string", "enum": CommandNames}, "args": map[string]any{"type": "object"}}, "additionalProperties": false}, "command.cancel": map[string]any{"type": "object", "required": []string{"id"}, "properties": map[string]any{"id": map[string]any{"type": "string"}}, "additionalProperties": false}}

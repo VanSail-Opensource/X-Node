@@ -25,8 +25,16 @@ const (
 
 	FingerprintOff             = wire.FingerprintOff
 	FingerprintWin11           = wire.FingerprintWin11
+	FingerprintWin11Cellular   = wire.FingerprintWin11Cellular
 	FingerprintMacOS           = wire.FingerprintMacOS
+	FingerprintMacOSCellular   = wire.FingerprintMacOSCellular
+	FingerprintIOS             = wire.FingerprintIOS
+	FingerprintIOSCellular     = wire.FingerprintIOSCellular
+	FingerprintAndroid         = wire.FingerprintAndroid
 	FingerprintAndroidCellular = wire.FingerprintAndroidCellular
+
+	FwmarkFingerprintOSMask   = wire.FwmarkFingerprintOSMask
+	FwmarkFingerprintCellular = wire.FwmarkFingerprintCellular
 
 	DefaultTelemetryL1Seconds = wire.DefaultTelemetryL1Seconds
 	RedTelemetryL1Seconds     = wire.RedTelemetryL1Seconds
@@ -76,6 +84,9 @@ type TelemetryResyncArgs = wire.TelemetryResyncArgs
 func DefaultAbusePolicy() AbusePolicy             { return wire.DefaultAbusePolicy() }
 func ValidFingerprintProfile(profile string) bool { return wire.ValidFingerprintProfile(profile) }
 func NormalizeFingerprintProfile(p string) string { return wire.NormalizeFingerprintProfile(p) }
-func ApplyFwmark(cur, mask, val uint32) uint32    { return wire.ApplyFwmark(cur, mask, val) }
-func FingerprintProfileID(profile string) uint32  { return wire.FingerprintProfileID(profile) }
-func FingerprintMarkValue(profile string) uint32  { return wire.FingerprintMarkValue(profile) }
+func SplitFingerprintProfile(p string) (string, bool) {
+	return wire.SplitFingerprintProfile(p)
+}
+func ApplyFwmark(cur, mask, val uint32) uint32   { return wire.ApplyFwmark(cur, mask, val) }
+func FingerprintProfileID(profile string) uint32 { return wire.FingerprintProfileID(profile) }
+func FingerprintMarkValue(profile string) uint32 { return wire.FingerprintMarkValue(profile) }

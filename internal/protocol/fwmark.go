@@ -15,6 +15,11 @@ const (
 	FingerprintIDWin11   uint32 = 1
 	FingerprintIDMacOS   uint32 = 2
 	FingerprintIDAndroid uint32 = 3
+	FingerprintIDIOS     uint32 = 4
+
+	// Bit 27 (within FwmarkFingerprintMask) marks cellular MSS mode.
+	FwmarkFingerprintOSMask   uint32 = 0x07
+	FwmarkFingerprintCellular uint32 = 0x08
 )
 
 // ApplyFwmark updates only the bits selected by mask.
@@ -22,18 +27,27 @@ func ApplyFwmark(current, mask, value uint32) uint32 {
 	return (current &^ mask) | (value & mask)
 }
 
-// FingerprintProfileID maps a normalized profile string to its 4-bit fwmark ID.
+// FingerprintProfileID maps a normalized profile string to its 4-bit fwmark ID
+// (bits 0..2: OS ID, bit 3: cellular flag).
 func FingerprintProfileID(profile string) uint32 {
-	switch profile {
+	osName, cellular := SplitFingerprintProfile(profile)
+	var id uint32
+	switch osName {
 	case FingerprintWin11:
-		return FingerprintIDWin11
+		id = FingerprintIDWin11
 	case FingerprintMacOS:
-		return FingerprintIDMacOS
-	case FingerprintAndroidCellular:
-		return FingerprintIDAndroid
+		id = FingerprintIDMacOS
+	case FingerprintAndroid:
+		id = FingerprintIDAndroid
+	case FingerprintIOS:
+		id = FingerprintIDIOS
 	default:
 		return FingerprintIDOff
 	}
+	if cellular {
+		id |= FwmarkFingerprintCellular
+	}
+	return id
 }
 
 // FingerprintMarkValue returns the masked fwmark value for a profile.

@@ -5,10 +5,11 @@
 //   llvm-strip -g tcx_fingerprint.o
 //
 // Reads fwmark bits 24..27 (mask 0x0F000000):
-//   0 = off, 1 = win11, 2 = macos, 3 = android_cellular
-// Applies uniformly to all outbound pure-SYN TCP frames carrying a non-zero profile ID.
-// Preserves kernel-negotiated WScale (increments fp_stats[1] on mismatch) and real
-// TSval/TSecr bytes when rewriting macOS/Android profiles so PAWS/ACK flow stays coherent.
+//   bits 24..26 (OS ID): 0 = off, 1 = win11, 2 = macos, 3 = android, 4 = ios
+//   bit 27 (0x08000000): 0 = normal MSS (1460/1440), 1 = cellular MSS (1360/1220)
+// Applies uniformly to all outbound pure-SYN TCP frames carrying a non-zero OS ID.
+// Preserves kernel-negotiated WScale (increments fp_stats[1] on mismatch), MSS set
+// via L1 TCP_MAXSEG, and real TSval/TSecr bytes for macOS/iOS/Android.
 // Updates IPv4/TCP checksums explicitly for both CHECKSUM_PARTIAL and CHECKSUM_NONE skbs.
 
 #include <linux/bpf.h>
@@ -20,11 +21,14 @@
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_endian.h>
 
-#define FWMARK_FP_MASK  0x0F000000U
-#define FWMARK_FP_SHIFT 24
-#define FP_WIN11        1U
-#define FP_MACOS        2U
-#define FP_ANDROID      3U
+#define FWMARK_FP_MASK    0x0F000000U
+#define FWMARK_FP_OS_MASK 0x07U
+#define FWMARK_FP_CELL    0x08U
+#define FWMARK_FP_SHIFT   24
+#define FP_WIN11          1U
+#define FP_MACOS          2U
+#define FP_ANDROID        3U
+#define FP_IOS            4U
 
 struct {
 	__uint(type, BPF_MAP_TYPE_ARRAY);
@@ -74,8 +78,10 @@ static __always_inline void parse_syn_opts(const __u8 *opts, int opt_len,
 
 SEC("tcx/egress")
 int xnode_tcx_fingerprint(struct __sk_buff *skb) {
-	__u32 profile = (skb->mark & FWMARK_FP_MASK) >> FWMARK_FP_SHIFT;
-	if (profile == 0 || profile > FP_ANDROID)
+	__u32 raw_fp = (skb->mark & FWMARK_FP_MASK) >> FWMARK_FP_SHIFT;
+	__u32 profile = raw_fp & FWMARK_FP_OS_MASK;
+	__u8 is_cell = (raw_fp & FWMARK_FP_CELL) != 0;
+	if (profile == 0 || profile > FP_IOS)
 		return TCX_NEXT;
 
 	if (bpf_skb_pull_data(skb, skb->len) < 0)
@@ -134,13 +140,14 @@ int xnode_tcx_fingerprint(struct __sk_buff *skb) {
 			return TCX_NEXT;
 	}
 
-	__u16 mss = is_v6 ? 1440 : 1460;
+	__u16 mss = is_cell ? (is_v6 ? 1220 : 1360) : (is_v6 ? 1440 : 1460);
 	__u8 wscale = 7;
 	__u8 has_ts = 0;
 	__u8 ts_val[8] = {};
 	parse_syn_opts(orig_opts, (int)orig_opt_len, &mss, &wscale, &has_ts, ts_val);
 
-	__u8 target_ws = (profile == FP_MACOS) ? 6 : 8;
+	__u8 is_apple = (profile == FP_MACOS || profile == FP_IOS);
+	__u8 target_ws = is_apple ? 6 : 8;
 	if (wscale != target_ws)
 		inc_stat(1); /* ws_mismatch_total */
 
@@ -159,8 +166,8 @@ int xnode_tcx_fingerprint(struct __sk_buff *skb) {
 		new_opts[10] = 4; new_opts[11] = 2;
 		new_win = is_v6 ? bpf_htons(65535) : bpf_htons(64240);
 		new_ttl = 128;
-	} else if (profile == FP_MACOS) {
-		/* macOS: MSS, NOP, WScale, NOP, NOP, TS, SACK_PERM, EOL, EOL (24 B, doff=11) */
+	} else if (is_apple) {
+		/* macOS / iOS (XNU): MSS, NOP, WScale, NOP, NOP, TS, SACK_PERM, EOL, EOL (24 B, doff=11) */
 		new_opt_len = 24;
 		new_opts[0] = 2; new_opts[1] = 4; new_opts[2] = mss >> 8; new_opts[3] = mss & 0xFF;
 		new_opts[4] = 1;
@@ -267,7 +274,7 @@ int xnode_tcx_fingerprint(struct __sk_buff *skb) {
 				bpf_l3_csum_replace(skb, ip_csum_off, old_tp, new_tp, sizeof(__u16));
 				bpf_skb_store_bytes(skb, l3_off + offsetof(struct iphdr, ttl), &new_ttl, sizeof(new_ttl), 0);
 			}
-			if (profile == FP_MACOS && old_id != 0) {
+			if (is_apple && old_id != 0) {
 				__u16 zero_id = 0;
 				bpf_l3_csum_replace(skb, ip_csum_off, old_id, zero_id, sizeof(__u16));
 				bpf_skb_store_bytes(skb, l3_off + offsetof(struct iphdr, id), &zero_id, sizeof(zero_id), 0);

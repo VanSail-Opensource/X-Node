@@ -35,3 +35,36 @@ func TestEmbeddedTCXSpecs(t *testing.T) {
 		}
 	}
 }
+
+func TestIsAttachableEthernet(t *testing.T) {
+	cases := []struct {
+		name      string
+		ifaceType string
+		uevent    string
+		want      bool
+	}{
+		{"ens3", "1\n", "", true},
+		{"eth0", "1", "INTERFACE=eth0\n", true},
+		{"ifb0", "1\n", "", false},
+		{"ifb1", "1", "", false},
+		{"docker0", "1", "DEVTYPE=bridge\n", false},
+		{"veth1234", "1", "", false},
+		{"br-abc123", "1", "DEVTYPE=bridge\n", false},
+		{"custombr", "1", "DEVTYPE=bridge\n", false},
+		{"virbr0", "1", "", false},
+		{"dummy0", "1", "", false},
+		{"ztfp6jeims", "1", "", false},
+		{"tailscale0", "1", "", false},
+		{"wg0", "1", "", false},
+		{"warp", "1", "", false},
+		{"tun0", "1", "", false},
+		{"tap0", "1", "", false},
+		{"lo", "772\n", "", false},
+		{"wg_raw", "65534\n", "", false},
+	}
+	for _, tc := range cases {
+		if got := isAttachableEthernet(tc.name, tc.ifaceType, tc.uevent); got != tc.want {
+			t.Errorf("isAttachableEthernet(%q, %q, %q) = %v, want %v", tc.name, tc.ifaceType, tc.uevent, got, tc.want)
+		}
+	}
+}

@@ -1,3 +1,19 @@
+# X-Node v2.0.46
+
+Fixes severe TCP SYN-ACK corruption on hosts using `ifb*` ingress shaping
+(e.g. `cake-qdisc` `mirred` redirects) and chunks oversized `logs.report` frames:
+
+- Excludes virtual redirect, bridge, container, and tunnel interfaces (`ifb*`,
+  `docker*`, `veth*`, `br-*`, `virbr*`, `dummy*`, `zt*`, `tailscale*`, `wg*`,
+  `warp*`, `tun*`, `tap*`, and `DEVTYPE=bridge`) from `tcx` attachment even when
+  they report `ARPHRD_ETHER` (`type=1`).
+- Guards `xnode_tcx_eim_egress` and `xnode_tcx_fingerprint` (`tcx/egress`) with
+  `if (skb->ingress_ifindex != 0) return TCX_NEXT;` so redirected or forwarded
+  ingress packets are never rewritten as locally originated egress traffic, and
+  rebuilds both embedded `.o` objects.
+- Splits `logs.report` frames into batches of at most `500` entries and `220 KiB`
+  so burst drains never fail the panel's `500`-entry / `256 KiB` limit.
+
 # X-Node v2.0.45
 
 Unifies TCP/IP fingerprint profiles around `apple` and `linux`, adds adaptive

@@ -521,6 +521,9 @@ static __always_inline int handle_post_syn_egress(struct __sk_buff *skb,
 
 SEC("tcx/egress")
 int xnode_tcx_fingerprint(struct __sk_buff *skb) {
+	/* Never rewrite redirected/forwarded ingress packets (e.g. ifb mirred) as egress. */
+	if (skb->ingress_ifindex != 0)
+		return TCX_NEXT;
 	__u32 raw_fp = (skb->mark & FWMARK_FP_MASK) >> FWMARK_FP_SHIFT;
 	__u32 profile = raw_fp & FWMARK_FP_OS_MASK;
 	__u8 is_cell = (raw_fp & FWMARK_FP_CELL) != 0;

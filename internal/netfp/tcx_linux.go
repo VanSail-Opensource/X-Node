@@ -264,7 +264,29 @@ func isEthernetInterface(name string) bool {
 	if err != nil {
 		return false
 	}
-	return strings.TrimSpace(string(raw)) == arpHdrEther
+	uevent, _ := os.ReadFile(filepath.Join("/sys/class/net", name, "uevent"))
+	return isAttachableEthernet(name, string(raw), string(uevent))
+}
+
+// isAttachableEthernet excludes virtual redirect, bridge, container, and overlay
+// interfaces that report ARPHRD_ETHER (type=1). Attaching tcx egress hooks to
+// ifb* causes mirred-redirected ingress packets (e.g., CAKE ingress shaping) to
+// be rewritten as locally originated egress traffic.
+func isAttachableEthernet(name, ifaceType, uevent string) bool {
+	if strings.TrimSpace(ifaceType) != arpHdrEther {
+		return false
+	}
+	for _, prefix := range []string{"ifb", "docker", "veth", "br-", "virbr", "dummy", "zt", "tailscale", "wg", "warp", "tun", "tap"} {
+		if strings.HasPrefix(name, prefix) {
+			return false
+		}
+	}
+	for _, line := range strings.Split(uevent, "\n") {
+		if strings.TrimSpace(line) == "DEVTYPE=bridge" {
+			return false
+		}
+	}
+	return true
 }
 
 func stopFingerprintTCX() {

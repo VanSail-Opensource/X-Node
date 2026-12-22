@@ -2,12 +2,14 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/VanSail-Opensource/X-Node/internal/nlog"
 	"github.com/VanSail-Opensource/X-Node/internal/protocol"
 	"github.com/VanSail-Opensource/X-Node/internal/state"
 	"github.com/VanSail-Opensource/X-Node/internal/transport"
@@ -96,5 +98,58 @@ func TestTrafficAcknowledgementsDrainSealedBacklogWithoutTimer(t *testing.T) {
 		case <-timer.C:
 			t.Fatal("journal waited for reporting timer")
 		}
+	}
+}
+
+func TestLogReportBatchesRespectCountAndByteLimits(t *testing.T) {
+	if got := logReportBatches(nil, 0); len(got) != 0 {
+		t.Fatalf("expected no batches, got %d", len(got))
+	}
+	if got := logReportBatches(nil, 7); len(got) != 1 || got[0].Dropped != 7 || len(got[0].Entries) != 0 {
+		t.Fatalf("unexpected dropped-only batch: %+v", got)
+	}
+
+	entries := make([]nlog.Entry, 1024)
+	for i := range entries {
+		entries[i] = nlog.Entry{Time: time.Unix(int64(i), 0).UTC(), Source: "xray", Text: "short"}
+	}
+	batches := logReportBatches(entries, 3)
+	if len(batches) != 3 {
+		t.Fatalf("expected 3 batches for 1024 entries, got %d", len(batches))
+	}
+	total, totalDropped := 0, uint64(0)
+	for i, b := range batches {
+		if len(b.Entries) > maxLogReportEntries {
+			t.Fatalf("batch %d exceeds entry cap: %d", i, len(b.Entries))
+		}
+		raw, err := json.Marshal(b)
+		if err != nil || len(raw) > 256<<10 {
+			t.Fatalf("batch %d marshal/size invalid: len=%d err=%v", i, len(raw), err)
+		}
+		total += len(b.Entries)
+		totalDropped += b.Dropped
+	}
+	if total != 1024 || totalDropped != 3 {
+		t.Fatalf("lost entries or drops: entries=%d dropped=%d", total, totalDropped)
+	}
+
+	large := make([]nlog.Entry, 40)
+	for i := range large {
+		large[i] = nlog.Entry{Time: time.Unix(int64(i), 0).UTC(), Source: "xray", Text: strings.Repeat("x", 8000)}
+	}
+	largeBatches := logReportBatches(large, 0)
+	if len(largeBatches) < 2 {
+		t.Fatalf("expected byte-based splitting, got %d batch", len(largeBatches))
+	}
+	seenLarge := 0
+	for i, b := range largeBatches {
+		raw, err := json.Marshal(b)
+		if err != nil || len(raw) > maxLogReportBytes {
+			t.Fatalf("large batch %d exceeds maxLogReportBytes: len=%d err=%v", i, len(raw), err)
+		}
+		seenLarge += len(b.Entries)
+	}
+	if seenLarge != len(large) {
+		t.Fatalf("lost large entries: got %d want %d", seenLarge, len(large))
 	}
 }

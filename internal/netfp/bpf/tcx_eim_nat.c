@@ -217,6 +217,9 @@ static __always_inline __u8 tcp_next_state(struct __sk_buff *skb, __u32 l4_off, 
 
 SEC("tcx/egress")
 int xnode_tcx_eim_egress(struct __sk_buff *skb) {
+	/* Never treat redirected/forwarded ingress packets (e.g. ifb mirred) as egress. */
+	if (skb->ingress_ifindex != 0)
+		return TCX_NEXT;
 	if ((skb->mark & FWMARK_EIM_NAT) == 0)
 		return TCX_NEXT;
 

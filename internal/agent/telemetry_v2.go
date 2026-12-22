@@ -120,6 +120,25 @@ func configEIMEnabled(c protocol.Config) bool {
 			return true
 		}
 	}
+	for _, p := range c.ReverseBridgePolicies {
+		if p.EIMNATEnabled {
+			return true
+		}
+	}
+	return false
+}
+
+func configFingerprintEnabled(c protocol.Config) bool {
+	for _, u := range c.Users {
+		if protocol.NormalizeFingerprintProfile(u.FingerprintProfile) != protocol.FingerprintOff {
+			return true
+		}
+	}
+	for _, p := range c.ReverseBridgePolicies {
+		if protocol.NormalizeFingerprintProfile(p.FingerprintProfile) != protocol.FingerprintOff {
+			return true
+		}
+	}
 	return false
 }
 

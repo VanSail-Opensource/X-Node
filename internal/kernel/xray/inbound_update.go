@@ -120,6 +120,12 @@ func (p *inboundUpdate) commit() {
 	if !maps.Equal(r.current.ReverseBridges, p.next.ReverseBridges) {
 		r.bridge.setReverseBridges(p.next.ReverseBridges)
 	}
+	if !maps.Equal(r.current.ReversePolicies, p.next.ReversePolicies) {
+		r.bridge.setReversePolicies(p.next.ReversePolicies)
+	}
+	if !maps.Equal(r.current.ReverseOutboundTags, p.next.ReverseOutboundTags) {
+		r.bridge.setReverseOutboundTags(p.next.ReverseOutboundTags)
+	}
 	for _, swap := range p.swaps {
 		_ = swap.handler.replace(swap.next)
 	}

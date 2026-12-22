@@ -12,10 +12,16 @@ const (
 	TrafficWALCapability               = wire.TrafficWALCapability
 	BatchIDDedupeCapability            = wire.BatchIDDedupeCapability
 	FingerprintCapability              = wire.FingerprintCapability
+	AdaptiveFingerprintCapability      = wire.AdaptiveFingerprintCapability
+	ReverseBridgePolicyCapability      = wire.ReverseBridgePolicyCapability
 	EIMNATCapability                   = wire.EIMNATCapability
 	PerUserEIMNATCapability            = wire.PerUserEIMNATCapability
 	BuiltinBlockOutboundCapability     = wire.BuiltinBlockOutboundCapability
 	WarpOutboundCapability             = wire.WarpOutboundCapability
+
+	AdaptiveFingerprintReportType = wire.AdaptiveFingerprintReportType
+	AdaptiveFingerprintSyncType   = wire.AdaptiveFingerprintSyncType
+	AdaptiveSnapshotSize          = wire.AdaptiveSnapshotSize
 
 	BuiltinBlockOutboundTag = wire.BuiltinBlockOutboundTag
 	BuiltinWarpOutboundTag  = wire.BuiltinWarpOutboundTag
@@ -23,15 +29,16 @@ const (
 	FeatureModeOff = wire.FeatureModeOff
 	FeatureModeOn  = wire.FeatureModeOn
 
-	FingerprintOff             = wire.FingerprintOff
-	FingerprintWin11           = wire.FingerprintWin11
-	FingerprintWin11Cellular   = wire.FingerprintWin11Cellular
-	FingerprintMacOS           = wire.FingerprintMacOS
-	FingerprintMacOSCellular   = wire.FingerprintMacOSCellular
-	FingerprintIOS             = wire.FingerprintIOS
-	FingerprintIOSCellular     = wire.FingerprintIOSCellular
-	FingerprintAndroid         = wire.FingerprintAndroid
-	FingerprintAndroidCellular = wire.FingerprintAndroidCellular
+	FingerprintOff              = wire.FingerprintOff
+	FingerprintWin11            = wire.FingerprintWin11
+	FingerprintWin11Cellular    = wire.FingerprintWin11Cellular
+	FingerprintApple            = wire.FingerprintApple
+	FingerprintAppleCellular    = wire.FingerprintAppleCellular
+	FingerprintLinux            = wire.FingerprintLinux
+	FingerprintLinuxCellular    = wire.FingerprintLinuxCellular
+	FingerprintAdaptive         = wire.FingerprintAdaptive
+	FingerprintAdaptiveWifi     = wire.FingerprintAdaptiveWifi
+	FingerprintAdaptiveCellular = wire.FingerprintAdaptiveCellular
 
 	FwmarkFingerprintOSMask   = wire.FwmarkFingerprintOSMask
 	FwmarkFingerprintCellular = wire.FwmarkFingerprintCellular
@@ -65,6 +72,8 @@ type FeatureConfig = wire.FeatureConfig
 type FeatureRuntimeState = wire.FeatureRuntimeState
 type WarpConfig = wire.WarpConfig
 type EIMNATConfig = wire.EIMNATConfig
+type ReverseBridgePolicy = wire.ReverseBridgePolicy
+type AdaptiveFingerprintReport = wire.AdaptiveFingerprintReport
 type AbuseFeatureParam = wire.AbuseFeatureParam
 type AbuseInteractions = wire.AbuseInteractions
 type AbuseTierThresholds = wire.AbuseTierThresholds
@@ -84,6 +93,7 @@ type TelemetryResyncArgs = wire.TelemetryResyncArgs
 func DefaultAbusePolicy() AbusePolicy             { return wire.DefaultAbusePolicy() }
 func ValidFingerprintProfile(profile string) bool { return wire.ValidFingerprintProfile(profile) }
 func NormalizeFingerprintProfile(p string) string { return wire.NormalizeFingerprintProfile(p) }
+func IsAdaptiveFingerprintProfile(p string) bool  { return wire.IsAdaptiveFingerprintProfile(p) }
 func SplitFingerprintProfile(p string) (string, bool) {
 	return wire.SplitFingerprintProfile(p)
 }

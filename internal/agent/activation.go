@@ -95,6 +95,8 @@ func (a *Agent) activate(lifetime context.Context, job applyJob) (result error) 
 		return err
 	}
 	a.Guard.Configure(c.Firewall)
+	_ = netfp.SetInboundPorts(extractInboundPorts(c.Xray))
+	a.reverseFP.configure(c)
 	netfp.ConfigureEIMNAT(c.EIMNAT, configEIMEnabled(c))
 	if err = a.Guard.ApplyUserProtection(job.Context, c.Users); err != nil {
 		return err

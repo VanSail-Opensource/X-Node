@@ -2,6 +2,7 @@ package xray
 
 import (
 	"context"
+	"net/netip"
 	"runtime"
 	"strconv"
 	"strings"
@@ -15,22 +16,28 @@ import (
 	"github.com/xtls/xray-core/features/outbound"
 	"github.com/xtls/xray-core/transport"
 
+	"github.com/VanSail-Opensource/X-Node/internal/protocol"
 	"github.com/VanSail-Opensource/X-Node/internal/sessions"
 )
 
 type bridgeKey struct{}
 type leaseKey struct{}
+type egressPolicyKey struct{}
+type skipEgressPolicyKey struct{}
 type integration struct {
-	Observe        func(InboundObservation)
-	AbuseObserve   func(userID int, destIP string, destPort int, network string, proto string, hasSNI bool, isQUICUnsniffed bool, upBytes, downBytes uint64, dur time.Duration, dialErr error)
-	AbuseOverride  func(userID int, tag string, destIP string, destPort int, network string, hasSNI bool) (overrideTag string, block bool)
-	LookupOutbound func(tag string) outbound.Handler
-	Registry       *sessions.Registry
-	BanNanos       atomic.Int64
-	stopping       atomic.Bool
-	Auxiliary      atomic.Pointer[map[string]bool]
-	ReverseBridges atomic.Pointer[map[string]bool]
-	inboundGate    atomic.Pointer[inboundGate]
+	Observe             func(InboundObservation)
+	ObserveClientIP     func(userID int, ip netip.Addr)
+	AbuseObserve        func(userID int, destIP string, destPort int, network string, proto string, hasSNI bool, isQUICUnsniffed bool, upBytes, downBytes uint64, dur time.Duration, dialErr error)
+	AbuseOverride       func(userID int, tag string, destIP string, destPort int, network string, hasSNI bool) (overrideTag string, block bool)
+	LookupOutbound      func(tag string) outbound.Handler
+	Registry            *sessions.Registry
+	BanNanos            atomic.Int64
+	stopping            atomic.Bool
+	Auxiliary           atomic.Pointer[map[string]bool]
+	ReverseBridges      atomic.Pointer[map[string]bool]
+	ReversePolicies     atomic.Pointer[map[string]protocol.ReverseBridgePolicy]
+	ReverseOutboundTags atomic.Pointer[map[string]bool]
+	inboundGate         atomic.Pointer[inboundGate]
 }
 type managedOutbound struct {
 	outbound.Handler
@@ -62,6 +69,11 @@ func (h *managedOutbound) Dispatch(ctx context.Context, link *transport.Link) {
 	si := session.InboundFromContext(ctx)
 	// Native forwarding and VLESS/native reverse bridges admit streams with an empty email.
 	if si == nil || si.Tag == coreDNSTag || (si.User == nil || si.User.Email == "") && (h.bridge.auxiliaryAllowed(si.Tag) || h.bridge.reverseAllowed(si.Tag)) {
+		if si != nil && h.bridge.reverseAllowed(si.Tag) {
+			if policy, ok := h.bridge.reversePolicy(si.Tag); ok {
+				ctx = context.WithValue(ctx, egressPolicyKey{}, policy)
+			}
+		}
 		h.Handler.Dispatch(ctx, link)
 		return
 	}
@@ -117,6 +129,14 @@ func (h *managedOutbound) Dispatch(ctx context.Context, link *transport.Link) {
 	}
 	var diag flowDiag
 	child = context.WithValue(context.WithValue(child, leaseKey{}, lease), diagKey{}, &diag)
+	if h.bridge.isReverseOutbound(targetTag) {
+		child = context.WithValue(child, skipEgressPolicyKey{}, true)
+	}
+	if h.bridge.ObserveClientIP != nil && si.Source.Address != nil && si.Source.Address.Family().IsIP() {
+		if addr, ok := netip.AddrFromSlice(si.Source.Address.IP()); ok {
+			h.bridge.ObserveClientIP(id, addr.Unmap())
+		}
+	}
 	if targetTag == "_xnode_torrent" {
 		h.bridge.Registry.Ban(id, time.Now().Add(time.Duration(h.bridge.BanNanos.Load())))
 		return

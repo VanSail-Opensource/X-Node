@@ -14,7 +14,7 @@ func TestEmbeddedTCXSpecs(t *testing.T) {
 			t.Fatalf("missing program %q in tcx_fingerprint.o", prog)
 		}
 	}
-	for _, m := range []string{tcxMapStats, tcxMapConfig, "fp_ts_map", "fp_win_ipid"} {
+	for _, m := range []string{tcxMapStats, tcxMapConfig, "fp_ts_map", "fp_win_ipid", tcxMapInboundPorts, tcxMapClientFP, tcxMapSockFP, tcxMapUserFP} {
 		if fpSpec.Maps[m] == nil {
 			t.Fatalf("missing map %q in tcx_fingerprint.o", m)
 		}

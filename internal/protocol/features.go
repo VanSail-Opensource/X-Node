@@ -16,10 +16,16 @@ const (
 	TrafficWALCapability               = "traffic_wal_v1"
 	BatchIDDedupeCapability            = "batch_id_dedupe_v1"
 	FingerprintCapability              = "fingerprint_v1"
+	AdaptiveFingerprintCapability      = "adaptive_fingerprint_v1"
+	ReverseBridgePolicyCapability      = "reverse_bridge_policy_v1"
 	EIMNATCapability                   = "eim_nat_v1"
 	PerUserEIMNATCapability            = "per_user_eim_nat_v1"
 	BuiltinBlockOutboundCapability     = "builtin_block_outbound_v1"
 	WarpOutboundCapability             = "warp_outbound_v1"
+
+	AdaptiveFingerprintReportType = "fingerprint.adaptive"
+	AdaptiveFingerprintSyncType   = "fingerprint.adaptive.sync"
+	AdaptiveSnapshotSize          = 64
 
 	BuiltinBlockOutboundTag = "_xnode_block"
 	BuiltinWarpOutboundTag  = "_xnode_warp"
@@ -27,15 +33,16 @@ const (
 	FeatureModeOff = "off"
 	FeatureModeOn  = "on"
 
-	FingerprintOff             = "off"
-	FingerprintWin11           = "win11"
-	FingerprintWin11Cellular   = "win11_cellular"
-	FingerprintMacOS           = "macos"
-	FingerprintMacOSCellular   = "macos_cellular"
-	FingerprintIOS             = "ios"
-	FingerprintIOSCellular     = "ios_cellular"
-	FingerprintAndroid         = "android"
-	FingerprintAndroidCellular = "android_cellular"
+	FingerprintOff              = "off"
+	FingerprintWin11            = "win11"
+	FingerprintWin11Cellular    = "win11_cellular"
+	FingerprintApple            = "apple"
+	FingerprintAppleCellular    = "apple_cellular"
+	FingerprintLinux            = "linux"
+	FingerprintLinuxCellular    = "linux_cellular"
+	FingerprintAdaptive         = "adaptive"
+	FingerprintAdaptiveWifi     = "adaptive_wifi"
+	FingerprintAdaptiveCellular = "adaptive_cellular"
 
 	DefaultTelemetryL1Seconds = 5
 	RedTelemetryL1Seconds     = 10
@@ -71,46 +78,93 @@ type EIMNATConfig struct {
 	PortEnd   int `json:"port_end,omitempty"`
 }
 
+// ReverseBridgePolicy carries per-member egress network policy to a reverse-proxy
+// terminal node without charging traffic or connection quotas on the terminal.
+type ReverseBridgePolicy struct {
+	UserID             int    `json:"user_id"`
+	FingerprintProfile string `json:"fingerprint_profile,omitempty"`
+	EIMNATEnabled      bool   `json:"eim_nat_enabled,omitempty"`
+}
+
+// AdaptiveFingerprintReport relays a compact 64-byte client SYN fingerprint snapshot
+// from an entry node through master memory to its bound reverse-proxy terminal.
+type AdaptiveFingerprintReport struct {
+	UserID        int    `json:"user_id"`
+	SnapshotBytes []byte `json:"snapshot_bytes"`
+}
+
+func (r AdaptiveFingerprintReport) Validate() error {
+	if r.UserID <= 0 || len(r.SnapshotBytes) != AdaptiveSnapshotSize {
+		return errors.New("invalid adaptive fingerprint report")
+	}
+	return nil
+}
+
 func ValidFingerprintProfile(profile string) bool {
-	switch profile {
-	case "", FingerprintOff,
+	switch NormalizeFingerprintProfile(profile) {
+	case FingerprintOff,
 		FingerprintWin11, FingerprintWin11Cellular,
-		FingerprintMacOS, FingerprintMacOSCellular,
-		FingerprintIOS, FingerprintIOSCellular,
-		FingerprintAndroid, FingerprintAndroidCellular:
+		FingerprintApple, FingerprintAppleCellular,
+		FingerprintLinux, FingerprintLinuxCellular,
+		FingerprintAdaptive, FingerprintAdaptiveWifi, FingerprintAdaptiveCellular:
 		return true
 	default:
 		return false
 	}
 }
 
+// NormalizeFingerprintProfile maps empty and retired OS aliases smoothly onto
+// the canonical 10-value profile set for zero-downtime rolling upgrades.
 func NormalizeFingerprintProfile(profile string) string {
-	if profile == "" {
+	switch profile {
+	case "":
 		return FingerprintOff
+	case "macos", "ios":
+		return FingerprintApple
+	case "macos_cellular", "ios_cellular":
+		return FingerprintAppleCellular
+	case "android":
+		return FingerprintLinux
+	case "android_cellular":
+		return FingerprintLinuxCellular
+	default:
+		return profile
 	}
-	return profile
+}
+
+// IsAdaptiveFingerprintProfile reports whether profile dynamically mirrors client SYNs.
+func IsAdaptiveFingerprintProfile(profile string) bool {
+	switch NormalizeFingerprintProfile(profile) {
+	case FingerprintAdaptive, FingerprintAdaptiveWifi, FingerprintAdaptiveCellular:
+		return true
+	default:
+		return false
+	}
 }
 
 // SplitFingerprintProfile separates a normalized profile string into its base
-// OS key ("off", "win11", "macos", "ios", "android") and whether cellular MSS applies.
+// OS/mode key ("off", "win11", "apple", "linux", "adaptive", "adaptive_wifi")
+// and whether the cellular MSS flag (bit 27) applies.
 func SplitFingerprintProfile(profile string) (osName string, cellular bool) {
 	switch NormalizeFingerprintProfile(profile) {
 	case FingerprintWin11:
 		return FingerprintWin11, false
 	case FingerprintWin11Cellular:
 		return FingerprintWin11, true
-	case FingerprintMacOS:
-		return FingerprintMacOS, false
-	case FingerprintMacOSCellular:
-		return FingerprintMacOS, true
-	case FingerprintIOS:
-		return FingerprintIOS, false
-	case FingerprintIOSCellular:
-		return FingerprintIOS, true
-	case FingerprintAndroid:
-		return FingerprintAndroid, false
-	case FingerprintAndroidCellular:
-		return FingerprintAndroid, true
+	case FingerprintApple:
+		return FingerprintApple, false
+	case FingerprintAppleCellular:
+		return FingerprintApple, true
+	case FingerprintLinux:
+		return FingerprintLinux, false
+	case FingerprintLinuxCellular:
+		return FingerprintLinux, true
+	case FingerprintAdaptive:
+		return FingerprintAdaptive, false
+	case FingerprintAdaptiveWifi:
+		return FingerprintAdaptiveWifi, false
+	case FingerprintAdaptiveCellular:
+		return FingerprintAdaptive, true
 	default:
 		return FingerprintOff, false
 	}

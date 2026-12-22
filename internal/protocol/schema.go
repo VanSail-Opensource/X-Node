@@ -76,19 +76,34 @@ func Schemas() map[string]any {
 	properties["inbound_tags"].(map[string]any)["minItems"] = 1
 	properties["inbound_tags"].(map[string]any)["uniqueItems"] = true
 	properties["connection_limit"].(map[string]any)["minimum"] = 0
-	properties["fingerprint_profile"] = map[string]any{"type": "string", "enum": []string{
+	fpEnum := []string{
 		"", FingerprintOff,
 		FingerprintWin11, FingerprintWin11Cellular,
-		FingerprintMacOS, FingerprintMacOSCellular,
-		FingerprintIOS, FingerprintIOSCellular,
-		FingerprintAndroid, FingerprintAndroidCellular,
-	}}
+		FingerprintApple, FingerprintAppleCellular,
+		FingerprintLinux, FingerprintLinuxCellular,
+		FingerprintAdaptive, FingerprintAdaptiveWifi, FingerprintAdaptiveCellular,
+	}
+	properties["fingerprint_profile"] = map[string]any{"type": "string", "enum": fpEnum}
+	if rbp, ok := root["properties"].(map[string]any)["reverse_bridge_policies"].(map[string]any); ok {
+		if ap, ok := rbp["additionalProperties"].(map[string]any); ok {
+			if props, ok := ap["properties"].(map[string]any); ok {
+				props["user_id"].(map[string]any)["minimum"] = 1
+				props["fingerprint_profile"] = map[string]any{"type": "string", "enum": fpEnum}
+			}
+		}
+	}
 	user["anyOf"] = []any{map[string]any{"required": []string{"uuid"}}, map[string]any{"required": []string{"credentials"}}}
 	root["properties"].(map[string]any)["users"].(map[string]any)["items"] = user
 	types := map[string]any{"state.sync": root, "config.apply": root, "users.sync": Schema(UsersSync{}), "users.delta": Schema(UsersDelta{}), "user.controls": Schema(UserControls{}), "firewall.events.ack": Schema(FirewallEventAck{}), "traffic.ack": map[string]any{"type": "object", "required": []string{"id"}, "properties": map[string]any{"id": map[string]any{"type": "string"}}, "additionalProperties": false}, "command": map[string]any{"type": "object", "required": []string{"name"}, "properties": map[string]any{"name": map[string]any{"type": "string", "enum": CommandNames}, "args": map[string]any{"type": "object"}}, "additionalProperties": false}, "command.cancel": map[string]any{"type": "object", "required": []string{"id"}, "properties": map[string]any{"id": map[string]any{"type": "string"}}, "additionalProperties": false}}
 	types[TelemetryResyncType] = Schema(TelemetryResyncArgs{})
 	types[AbusePolicyUpdateType] = Schema(AbusePolicy{})
 	types[AbuseOverrideType] = Schema(AbuseOverrideArgs{})
+	syncSchema := Schema(AdaptiveFingerprintReport{})
+	if sp, ok := syncSchema["properties"].(map[string]any); ok {
+		sp["user_id"].(map[string]any)["minimum"] = 1
+		sp["snapshot_bytes"] = map[string]any{"type": "string", "contentEncoding": "base64"}
+	}
+	types[AdaptiveFingerprintSyncType] = syncSchema
 	types["compute.announce"] = Schema(ComputeAnnouncement{})
 	types["compute.grant"] = Schema(ComputeGrant{})
 	types["compute.ack"] = Schema(ComputeSignal{})
@@ -117,5 +132,5 @@ func Schemas() map[string]any {
 	return map[string]any{"config": root, "master_message": messages}
 }
 
-var MasterMessageTypes = []string{TelemetryResyncType, AbusePolicyUpdateType, AbuseOverrideType, "hourly.grant", "compute.announce", "compute.grant", "compute.ack", "compute.cancel", "ddns.changes.ack", "firewall.events.ack", "state.sync", "config.apply", "users.sync", "users.delta", "user.controls", "traffic.ack", "command", "command.cancel"}
+var MasterMessageTypes = []string{TelemetryResyncType, AbusePolicyUpdateType, AbuseOverrideType, AdaptiveFingerprintSyncType, "hourly.grant", "compute.announce", "compute.grant", "compute.ack", "compute.cancel", "ddns.changes.ack", "firewall.events.ack", "state.sync", "config.apply", "users.sync", "users.delta", "user.controls", "traffic.ack", "command", "command.cancel"}
 var CommandNames = []string{AbuseInspectCommand, CertificateRunCommand, HourlyCreditInstallCommand, HourlyCreditSealCommand, HourlyCreditAckCommand, AutomaticLeaseCommand, "firewall.protected.sync", "firewall.geoip.sync", "firewall.bans.sync", "firewall.bans.update", "firewall.bans.get", "connections.list", "connections.close", "users.active_ips", "ips.control", "metrics.get", "jobs.list", "firewall.status", "firewall.confirm", "firewall.apply", "speedtest", "update.check", "update.status", "update.install", "update.rollback", "runtime.reload", "geodata.refresh", "ddns.run", "certificates.get", "traffic.flush", "config.validate"}

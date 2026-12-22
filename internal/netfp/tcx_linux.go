@@ -27,11 +27,15 @@ import (
 var tcxFingerprintELF []byte
 
 const (
-	tcxProgName      = "xnode_tcx_fingerprint"
-	tcxFPIngressName = "xnode_tcx_fp_ingress"
-	tcxMapStats      = "fp_stats"
-	tcxMapConfig     = "fp_config"
-	arpHdrEther      = "1"
+	tcxProgName        = "xnode_tcx_fingerprint"
+	tcxFPIngressName   = "xnode_tcx_fp_ingress"
+	tcxMapStats        = "fp_stats"
+	tcxMapConfig       = "fp_config"
+	tcxMapInboundPorts = "fp_inbound_ports"
+	tcxMapClientFP     = "client_fp_map"
+	tcxMapSockFP       = "sock_adaptive_fp_map"
+	tcxMapUserFP       = "user_adaptive_fp_map"
+	arpHdrEther        = "1"
 )
 
 type fpConfigVal struct {
@@ -41,13 +45,14 @@ type fpConfigVal struct {
 
 // FingerprintStats holds cumulative counters from the tcx fingerprint programs.
 type FingerprintStats struct {
-	SYNRewritten     uint64
-	WSMismatch       uint64
-	PostSYNIPIDFixed uint64
-	PostSYNWinShaped uint64
-	TSValRewritten   uint64
-	TSecrRestored    uint64
-	PostSYNTTLFixed  uint64
+	SYNRewritten        uint64
+	WSMismatch          uint64
+	PostSYNIPIDFixed    uint64
+	PostSYNWinShaped    uint64
+	TSValRewritten      uint64
+	TSecrRestored       uint64
+	PostSYNTTLFixed     uint64
+	AdaptiveSYNCaptured uint64
 }
 
 type tcxManager struct {
@@ -147,6 +152,7 @@ func startFingerprintTCX() error {
 	globalTCX.statsMap = coll.Maps[tcxMapStats]
 	globalTCX.fpLinks = make(map[int][]link.Link)
 	globalTCX.active = true
+	initAdaptiveMapsLocked(coll)
 	return nil
 }
 
@@ -270,6 +276,7 @@ func stopFingerprintTCX() {
 		}
 		delete(globalTCX.fpLinks, idx)
 	}
+	clearAdaptiveMapsLocked()
 	if globalTCX.coll != nil {
 		globalTCX.coll.Close()
 		globalTCX.coll = nil
@@ -310,13 +317,14 @@ func ExtendedStats() FingerprintStats {
 		return v
 	}
 	return FingerprintStats{
-		SYNRewritten:     read(0),
-		WSMismatch:       read(1),
-		PostSYNIPIDFixed: read(2),
-		PostSYNWinShaped: read(3),
-		TSValRewritten:   read(4),
-		TSecrRestored:    read(5),
-		PostSYNTTLFixed:  read(6),
+		SYNRewritten:        read(0),
+		WSMismatch:          read(1),
+		PostSYNIPIDFixed:    read(2),
+		PostSYNWinShaped:    read(3),
+		TSValRewritten:      read(4),
+		TSecrRestored:       read(5),
+		PostSYNTTLFixed:     read(6),
+		AdaptiveSYNCaptured: read(7),
 	}
 }
 

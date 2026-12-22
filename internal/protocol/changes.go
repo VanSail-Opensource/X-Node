@@ -22,7 +22,7 @@ func Classify(old, next Config) Changes {
 		Assets:       !sameJSON(old.AssetHashes, next.AssetHashes) || (!bytes.Equal(old.Xray, next.Xray) && !sameJSON(assetPolicy(old.Xray), assetPolicy(next.Xray))),
 		Firewall:     !sameJSON(old.Firewall, next.Firewall),
 		Utilities:    !sameJSON([]any{old.Providers, old.DDNS, old.Updates, old.Telemetry, old.AbusePolicy}, []any{next.Providers, next.DDNS, next.Updates, next.Telemetry, next.AbusePolicy}),
-		Registry:     !sameJSON([]any{old.Users, old.BlockedPorts}, []any{next.Users, next.BlockedPorts}),
+		Registry:     !sameJSON([]any{old.Users, old.BlockedPorts, old.ReverseBridgePolicies}, []any{next.Users, next.BlockedPorts, next.ReverseBridgePolicies}),
 	}
 	changes.Native = changes.Native || changes.Certificates || changes.Assets
 	return changes
@@ -52,6 +52,7 @@ func nativeSettings(c Config) Config {
 	c.AbusePolicy = nil
 	c.Firewall = FirewallPolicy{}
 	c.BlockedPorts = nil
+	c.ReverseBridgePolicies = nil
 	// Ban duration changes update the dispatch bridge, not Xray configuration.
 	c.Torrent.BanSeconds = 0
 	return c
@@ -71,7 +72,7 @@ func nativeFields(c Config) map[string]any {
 	if err := json.Unmarshal(b, &fields); err != nil {
 		return nil
 	}
-	for _, key := range []string{"users", "providers", "ddns", "updates", "telemetry", "abuse_policy", "firewall", "blocked_ports"} {
+	for _, key := range []string{"users", "providers", "ddns", "updates", "telemetry", "abuse_policy", "firewall", "blocked_ports", "reverse_bridge_policies"} {
 		delete(fields, key)
 	}
 	if native, ok := fields["xray"].(map[string]any); ok {

@@ -310,6 +310,52 @@
         "data": {
           "additionalProperties": false,
           "properties": {
+            "snapshot_bytes": {
+              "contentEncoding": "base64",
+              "type": "string"
+            },
+            "user_id": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "user_id",
+            "snapshot_bytes"
+          ],
+          "type": "object"
+        },
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "fingerprint.adaptive.sync"
+        },
+        "v": {
+          "const": 1
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "data"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "properties": {
+        "base_revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "data": {
+          "additionalProperties": false,
+          "properties": {
             "burst_bytes": {
               "maximum": 16384,
               "minimum": 0,
@@ -1424,6 +1470,41 @@
               },
               "type": "object"
             },
+            "reverse_bridge_policies": {
+              "additionalProperties": {
+                "additionalProperties": false,
+                "properties": {
+                  "eim_nat_enabled": {
+                    "type": "boolean"
+                  },
+                  "fingerprint_profile": {
+                    "enum": [
+                      "",
+                      "off",
+                      "win11",
+                      "win11_cellular",
+                      "apple",
+                      "apple_cellular",
+                      "linux",
+                      "linux_cellular",
+                      "adaptive",
+                      "adaptive_wifi",
+                      "adaptive_cellular"
+                    ],
+                    "type": "string"
+                  },
+                  "user_id": {
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "user_id"
+                ],
+                "type": "object"
+              },
+              "type": "object"
+            },
             "telemetry": {
               "additionalProperties": false,
               "properties": {},
@@ -1521,12 +1602,13 @@
                       "off",
                       "win11",
                       "win11_cellular",
-                      "macos",
-                      "macos_cellular",
-                      "ios",
-                      "ios_cellular",
-                      "android",
-                      "android_cellular"
+                      "apple",
+                      "apple_cellular",
+                      "linux",
+                      "linux_cellular",
+                      "adaptive",
+                      "adaptive_wifi",
+                      "adaptive_cellular"
                     ],
                     "type": "string"
                   },
@@ -2391,6 +2473,41 @@
               },
               "type": "object"
             },
+            "reverse_bridge_policies": {
+              "additionalProperties": {
+                "additionalProperties": false,
+                "properties": {
+                  "eim_nat_enabled": {
+                    "type": "boolean"
+                  },
+                  "fingerprint_profile": {
+                    "enum": [
+                      "",
+                      "off",
+                      "win11",
+                      "win11_cellular",
+                      "apple",
+                      "apple_cellular",
+                      "linux",
+                      "linux_cellular",
+                      "adaptive",
+                      "adaptive_wifi",
+                      "adaptive_cellular"
+                    ],
+                    "type": "string"
+                  },
+                  "user_id": {
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "user_id"
+                ],
+                "type": "object"
+              },
+              "type": "object"
+            },
             "telemetry": {
               "additionalProperties": false,
               "properties": {},
@@ -2488,12 +2605,13 @@
                       "off",
                       "win11",
                       "win11_cellular",
-                      "macos",
-                      "macos_cellular",
-                      "ios",
-                      "ios_cellular",
-                      "android",
-                      "android_cellular"
+                      "apple",
+                      "apple_cellular",
+                      "linux",
+                      "linux_cellular",
+                      "adaptive",
+                      "adaptive_wifi",
+                      "adaptive_cellular"
                     ],
                     "type": "string"
                   },

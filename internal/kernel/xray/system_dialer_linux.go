@@ -5,6 +5,7 @@ package xray
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"runtime"
 	"strconv"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/VanSail-Opensource/X-Node/internal/netfp"
+	"github.com/VanSail-Opensource/X-Node/internal/protocol"
 	"github.com/VanSail-Opensource/X-Node/internal/sessions"
 	"github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/transport/internet"
@@ -25,22 +27,46 @@ type xnodeSystemDialer struct {
 func (d *xnodeSystemDialer) DestIpAddress() net.IP { return d.fallback.DestIpAddress() }
 
 func (d *xnodeSystemDialer) Dial(ctx context.Context, src net.Address, dest net.Destination, sockopt *internet.SocketConfig) (net.Conn, error) {
+	if skip, _ := ctx.Value(skipEgressPolicyKey{}).(bool); skip {
+		conn, err := d.fallback.Dial(ctx, src, dest, sockopt)
+		recordDialResult(ctx, err)
+		return conn, err
+	}
 	lease, _ := ctx.Value(leaseKey{}).(*sessions.Lease)
 	profile, eimNAT := "", false
+	var userID int
+	var clientIP netip.Addr
 	if lease != nil {
 		profile, eimNAT = lease.SocketOptions()
+		userID = lease.Info.UserID
+		if addr, err := netip.ParseAddr(lease.Info.SourceIP); err == nil {
+			clientIP = addr.Unmap()
+		}
+	} else if policy, ok := ctx.Value(egressPolicyKey{}).(protocol.ReverseBridgePolicy); ok {
+		profile = policy.FingerprintProfile
+		eimNAT = policy.EIMNATEnabled
+		userID = policy.UserID
 	}
-	if (profile == "" || profile == "off") && !eimNAT {
+	var adaptiveFP *netfp.AdaptiveFP
+	if netfp.IsAdaptiveProfile(profile) {
+		if fp, ok := netfp.ResolveAdaptiveFP(clientIP, userID); ok {
+			adaptiveFP = &fp
+		} else {
+			// Safe cold-start/expiry fallback: pass through untouched rather than blocking connect.
+			profile = ""
+		}
+	}
+	if (profile == "" || profile == protocol.FingerprintOff) && !eimNAT {
 		conn, err := d.fallback.Dial(ctx, src, dest, sockopt)
 		recordDialResult(ctx, err)
 		return conn, err
 	}
 	if dest.Network == net.Network_UDP {
-		conn, err := dialLinuxUDP(ctx, src, dest, sockopt, profile, eimNAT)
+		conn, err := dialLinuxUDP(ctx, src, dest, sockopt, profile, adaptiveFP, eimNAT)
 		recordDialResult(ctx, err)
 		return conn, err
 	}
-	conn, err := dialLinuxTCP(ctx, src, dest, sockopt, profile, eimNAT)
+	conn, err := dialLinuxTCP(ctx, src, dest, sockopt, profile, adaptiveFP, eimNAT)
 	recordDialResult(ctx, err)
 	return conn, err
 }
@@ -55,7 +81,7 @@ func resolveSrcIP(network net.Network, src net.Address) net.Addr {
 	return &net.UDPAddr{IP: src.IP()}
 }
 
-func dialLinuxUDP(ctx context.Context, src net.Address, dest net.Destination, sockopt *internet.SocketConfig, profile string, eimNAT bool) (net.Conn, error) {
+func dialLinuxUDP(ctx context.Context, src net.Address, dest net.Destination, sockopt *internet.SocketConfig, profile string, adaptiveFP *netfp.AdaptiveFP, eimNAT bool) (net.Conn, error) {
 	destAddr, err := net.ResolveUDPAddr("udp", dest.NetAddr())
 	if err != nil {
 		return nil, err
@@ -69,7 +95,7 @@ func dialLinuxUDP(ctx context.Context, src net.Address, dest net.Destination, so
 		srcAddr = &net.UDPAddr{IP: wildcard}
 	}
 	var lc net.ListenConfig
-	lc.Control = buildControl(destAddr.String(), sockopt, profile, eimNAT)
+	lc.Control = buildControl(destAddr.String(), sockopt, profile, adaptiveFP, eimNAT)
 	pc, err := lc.ListenPacket(ctx, srcAddr.Network(), srcAddr.String())
 	if err != nil {
 		return nil, err
@@ -77,7 +103,7 @@ func dialLinuxUDP(ctx context.Context, src net.Address, dest net.Destination, so
 	return &net.PacketConnWrapper{PacketConn: pc, Dest: destAddr}, nil
 }
 
-func dialLinuxTCP(ctx context.Context, src net.Address, dest net.Destination, sockopt *internet.SocketConfig, profile string, eimNAT bool) (net.Conn, error) {
+func dialLinuxTCP(ctx context.Context, src net.Address, dest net.Destination, sockopt *internet.SocketConfig, profile string, adaptiveFP *netfp.AdaptiveFP, eimNAT bool) (net.Conn, error) {
 	ka := net.KeepAliveConfig{Enable: true, Idle: 45 * time.Second, Interval: 45 * time.Second, Count: -1}
 	keepAlive := time.Duration(0)
 	if sockopt != nil {
@@ -99,7 +125,7 @@ func dialLinuxTCP(ctx context.Context, src net.Address, dest net.Destination, so
 		LocalAddr:       resolveSrcIP(dest.Network, src),
 		KeepAlive:       keepAlive,
 		KeepAliveConfig: ka,
-		Control:         buildControl(dest.NetAddr(), sockopt, profile, eimNAT),
+		Control:         buildControl(dest.NetAddr(), sockopt, profile, adaptiveFP, eimNAT),
 	}
 	if sockopt != nil && sockopt.TcpMptcp {
 		dialer.SetMultipathTCP(true)
@@ -107,7 +133,7 @@ func dialLinuxTCP(ctx context.Context, src net.Address, dest net.Destination, so
 	return dialer.DialContext(ctx, dest.Network.SystemString(), dest.NetAddr())
 }
 
-func buildControl(destAddr string, sockopt *internet.SocketConfig, profile string, eimNAT bool) func(string, string, syscall.RawConn) error {
+func buildControl(destAddr string, sockopt *internet.SocketConfig, profile string, adaptiveFP *netfp.AdaptiveFP, eimNAT bool) func(string, string, syscall.RawConn) error {
 	return func(network, address string, c syscall.RawConn) error {
 		internet.ControllersLock.Lock()
 		controllers := append([]func(string, string, syscall.RawConn) error(nil), internet.Controllers...)
@@ -129,7 +155,7 @@ func buildControl(destAddr string, sockopt *internet.SocketConfig, profile strin
 				return sockErr
 			}
 		}
-		_ = netfp.ApplySocketOptions(network, c, profile, eimNAT, 0)
+		_ = netfp.ApplySocketOptionsAdaptive(network, c, profile, adaptiveFP, eimNAT, 0)
 		return nil
 	}
 }

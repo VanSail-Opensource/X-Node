@@ -207,25 +207,26 @@ type TorrentPolicy struct {
 }
 
 type Config struct {
-	BlockedDomains      []string                 `json:"blocked_domains,omitempty"`
-	Xray                json.RawMessage          `json:"xray"`
-	Users               []User                   `json:"users"`
-	Providers           map[string]Provider      `json:"providers,omitempty"`
-	Certificates        map[string]Certificate   `json:"certificates,omitempty"`
-	InboundCertificates map[string]string        `json:"inbound_certificates,omitempty"`
-	DDNS                []DDNSJob                `json:"ddns,omitempty"`
-	DNS                 DNSPolicy                `json:"dns,omitempty"`
-	Firewall            FirewallPolicy           `json:"firewall,omitempty"`
-	BlockedPorts        []PortRange              `json:"blocked_ports,omitempty"`
-	AssetHashes         map[string]string        `json:"asset_hashes,omitempty"`
-	Updates             UpdatePolicy             `json:"updates,omitempty"`
-	Telemetry           TelemetryPolicy          `json:"telemetry,omitempty"`
-	Torrent             TorrentPolicy            `json:"torrent,omitempty"`
-	MemberOutbounds     []string                 `json:"member_outbounds,omitempty"`
-	Features            map[string]FeatureConfig `json:"features,omitempty"`
-	AbusePolicy         *AbusePolicy             `json:"abuse_policy,omitempty"`
-	Warp                *WarpConfig              `json:"warp,omitempty"`
-	EIMNAT              *EIMNATConfig            `json:"eim_nat,omitempty"`
+	BlockedDomains        []string                       `json:"blocked_domains,omitempty"`
+	Xray                  json.RawMessage                `json:"xray"`
+	Users                 []User                         `json:"users"`
+	Providers             map[string]Provider            `json:"providers,omitempty"`
+	Certificates          map[string]Certificate         `json:"certificates,omitempty"`
+	InboundCertificates   map[string]string              `json:"inbound_certificates,omitempty"`
+	DDNS                  []DDNSJob                      `json:"ddns,omitempty"`
+	DNS                   DNSPolicy                      `json:"dns,omitempty"`
+	Firewall              FirewallPolicy                 `json:"firewall,omitempty"`
+	BlockedPorts          []PortRange                    `json:"blocked_ports,omitempty"`
+	AssetHashes           map[string]string              `json:"asset_hashes,omitempty"`
+	Updates               UpdatePolicy                   `json:"updates,omitempty"`
+	Telemetry             TelemetryPolicy                `json:"telemetry,omitempty"`
+	Torrent               TorrentPolicy                  `json:"torrent,omitempty"`
+	MemberOutbounds       []string                       `json:"member_outbounds,omitempty"`
+	Features              map[string]FeatureConfig       `json:"features,omitempty"`
+	AbusePolicy           *AbusePolicy                   `json:"abuse_policy,omitempty"`
+	Warp                  *WarpConfig                    `json:"warp,omitempty"`
+	EIMNAT                *EIMNATConfig                  `json:"eim_nat,omitempty"`
+	ReverseBridgePolicies map[string]ReverseBridgePolicy `json:"reverse_bridge_policies,omitempty"`
 }
 
 func ParseConfig(b []byte) (Config, error) {
@@ -384,6 +385,11 @@ func (c Config) Validate() error {
 	}
 	if err := c.EIMNAT.Validate(); err != nil {
 		return err
+	}
+	for tag, policy := range c.ReverseBridgePolicies {
+		if !ValidName(tag) || policy.UserID <= 0 || !ValidFingerprintProfile(policy.FingerprintProfile) {
+			return errors.New("invalid reverse bridge policy")
+		}
 	}
 	for _, ranges := range [][]PortRange{c.BlockedPorts} {
 		for _, r := range ranges {

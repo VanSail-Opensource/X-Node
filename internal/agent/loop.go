@@ -43,6 +43,8 @@ func (a *Agent) Run(ctx context.Context) error {
 		nlog.Core().Warn("TCX netfp unavailable", "err", err)
 	}
 	netfp.ConfigureEIMNAT(a.desired.EIMNAT, a.eimEnabled())
+	_ = netfp.SetInboundPorts(extractInboundPorts(a.desired.Xray))
+	a.reverseFP.configure(a.desired)
 	defer netfp.StopTCX()
 	stopHourly := a.runHourly(child)
 	defer stopHourly()
@@ -194,6 +196,7 @@ func (a *Agent) Run(ctx context.Context) error {
 			if wal := a.Store.WAL(); wal != nil {
 				_ = wal.Flush()
 			}
+			a.reverseFP.flush(now, a.Client.Send)
 			a.periodic(child)
 		}
 		cadence.update(a.desired)

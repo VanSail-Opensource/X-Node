@@ -16,7 +16,11 @@ func (r *Runtime) Overlay(c wire.Config) bool {
 	source.Xray = next.Source.Xray
 	source.Certificates = next.Source.Certificates
 	next.Source, next.Counts = source, BuildCounts{}
+	next.ReversePolicies = cloneReversePolicies(c.ReverseBridgePolicies)
+	next.ReverseOutboundTags = extractReverseOutboundTags(c.Users)
 	r.current = &next
+	r.bridge.setReversePolicies(next.ReversePolicies)
+	r.bridge.setReverseOutboundTags(next.ReverseOutboundTags)
 	r.bridge.BanNanos.Store(int64(c.BanDuration()))
 	r.stats.Overlays++
 	r.stats.LastMode = "overlay"

@@ -682,6 +682,41 @@
       },
       "type": "object"
     },
+    "reverse_bridge_policies": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "eim_nat_enabled": {
+            "type": "boolean"
+          },
+          "fingerprint_profile": {
+            "enum": [
+              "",
+              "off",
+              "win11",
+              "win11_cellular",
+              "apple",
+              "apple_cellular",
+              "linux",
+              "linux_cellular",
+              "adaptive",
+              "adaptive_wifi",
+              "adaptive_cellular"
+            ],
+            "type": "string"
+          },
+          "user_id": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "type": "object"
+    },
     "telemetry": {
       "additionalProperties": false,
       "properties": {},
@@ -779,12 +814,13 @@
               "off",
               "win11",
               "win11_cellular",
-              "macos",
-              "macos_cellular",
-              "ios",
-              "ios_cellular",
-              "android",
-              "android_cellular"
+              "apple",
+              "apple_cellular",
+              "linux",
+              "linux_cellular",
+              "adaptive",
+              "adaptive_wifi",
+              "adaptive_cellular"
             ],
             "type": "string"
           },

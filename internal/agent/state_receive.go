@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/VanSail-Opensource/X-Node/internal/netfp"
 	"github.com/VanSail-Opensource/X-Node/internal/protocol"
 )
 
@@ -40,6 +41,25 @@ func (a *Agent) handle(ctx context.Context, m protocol.Message) {
 			return
 		}
 		a.Abuse.Override(args, time.Now().UTC())
+		return
+	case protocol.AdaptiveFingerprintSyncType:
+		var report protocol.AdaptiveFingerprintReport
+		if err := protocol.Decode(m.Data, &report); err != nil {
+			fail(err)
+			return
+		}
+		if err := report.Validate(); err != nil {
+			fail(err)
+			return
+		}
+		fp, ok := netfp.UnmarshalAdaptiveFP64(report.SnapshotBytes)
+		if !ok {
+			fail(errors.New("invalid adaptive fingerprint snapshot"))
+			return
+		}
+		if err := netfp.BindUserAdaptiveFP(report.UserID, fp); err != nil {
+			fail(err)
+		}
 		return
 	case "hourly.grant":
 		if err := a.receiveHourly(m); err != nil {

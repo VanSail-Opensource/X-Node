@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"sync"
 	"sync/atomic"
 
@@ -25,18 +26,19 @@ import (
 var ErrReloadUnsupported = errors.New("configuration cannot be hot-reloaded")
 
 type Runtime struct {
-	observe        func(InboundObservation)
-	abuseObserve   abuseObserveFunc
-	abuseOverride  abuseOverrideFunc
-	mu             sync.Mutex
-	instance       *core.Instance
-	instanceCancel context.CancelFunc
-	current        *Prepared
-	registry       *sessions.Registry
-	running        atomic.Bool
-	bridge         *integration
-	stats          Statistics
-	failedColdKey  [32]byte
+	observe         func(InboundObservation)
+	observeClientIP func(int, netip.Addr)
+	abuseObserve    abuseObserveFunc
+	abuseOverride   abuseOverrideFunc
+	mu              sync.Mutex
+	instance        *core.Instance
+	instanceCancel  context.CancelFunc
+	current         *Prepared
+	registry        *sessions.Registry
+	running         atomic.Bool
+	bridge          *integration
+	stats           Statistics
+	failedColdKey   [32]byte
 }
 
 func New(registry *sessions.Registry) *Runtime { return &Runtime{registry: registry} }
@@ -235,9 +237,11 @@ func compiledRuntime(p *Prepared) (*core.Config, error) {
 
 func (r *Runtime) startCompiled(ctx context.Context, p *Prepared, compiled *core.Config) error {
 	installSystemDialer()
-	bridge := &integration{Registry: r.registry, Observe: r.observe}
+	bridge := &integration{Registry: r.registry, Observe: r.observe, ObserveClientIP: r.observeClientIP}
 	bridge.setAuxiliary(p.Auxiliary)
 	bridge.setReverseBridges(p.ReverseBridges)
+	bridge.setReversePolicies(p.ReversePolicies)
+	bridge.setReverseOutboundTags(p.ReverseOutboundTags)
 	bridge.AbuseObserve = r.abuseObserve
 	bridge.AbuseOverride = r.abuseOverride
 	bridge.BanNanos.Store(int64(p.Source.BanDuration()))

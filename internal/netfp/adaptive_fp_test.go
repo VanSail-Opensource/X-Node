@@ -75,6 +75,24 @@ func TestAdaptiveTargetMSSAndEphemeralPorts(t *testing.T) {
 	if got := v6.TargetMSS(protocol.FingerprintAdaptive, true); got != 1380 {
 		t.Fatalf("v6->v6 MSS = %d, want 1380", got)
 	}
+	zero := AdaptiveFP{Flags: AdaptiveFlagValid}
+	if got := zero.TargetMSS(protocol.FingerprintAdaptive, false); got != 1460 {
+		t.Fatalf("zero v4 MSS = %d, want 1460", got)
+	}
+	if got := zero.TargetMSS(protocol.FingerprintAdaptive, true); got != 1440 {
+		t.Fatalf("zero v6 MSS = %d, want 1440", got)
+	}
+	huge := AdaptiveFP{Flags: AdaptiveFlagValid, MSS: 9000}
+	if got := huge.TargetMSS(protocol.FingerprintAdaptive, false); got != 1460 {
+		t.Fatalf("clamped high v4 MSS = %d, want 1460", got)
+	}
+	tiny := AdaptiveFP{Flags: AdaptiveFlagValid, MSS: 100}
+	if got := tiny.TargetMSS(protocol.FingerprintAdaptive, false); got != 536 {
+		t.Fatalf("clamped low v4 MSS = %d, want 536", got)
+	}
+	if got := tiny.TargetMSS(protocol.FingerprintAdaptive, true); got != 1220 {
+		t.Fatalf("clamped low v6 MSS = %d, want 1220", got)
+	}
 
 	if lo, hi := EphemeralPortRange(protocol.FingerprintAdaptive, &v4); lo != 49152 || hi != 65535 {
 		t.Fatalf("high adaptive port range = %d-%d", lo, hi)

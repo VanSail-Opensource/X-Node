@@ -1,3 +1,29 @@
+# X-Node v2.0.45
+
+Unifies TCP/IP fingerprint profiles around `apple` and `linux`, adds adaptive
+client SYN mirroring (`adaptive`, `adaptive_wifi`, `adaptive_cellular`), and
+enforces fingerprint and EIM-NAT egress policies on reverse-proxy terminals:
+
+- Canonicalizes fingerprint profiles to `off`, `win11`, `win11_cellular`,
+  `apple`, `apple_cellular`, `linux`, `linux_cellular`, `adaptive`,
+  `adaptive_wifi`, and `adaptive_cellular`, while transparently normalizing
+  legacy `macos`, `ios`, and `android` names during rolling upgrades.
+- Extends `internal/netfp/tcx_fingerprint.o` with a 64-byte `struct adaptive_fp`
+  snapshot captured on Xray inbound listening ports (`tcx/ingress`), sanitizing
+  non-passthrough TCP options (`TFO`/`MPTCP`/`MD5`/`AO`/`UTO`) to NOP, and
+  reconstructing TTL/hop-limit, DF, IPID=0, DSCP (preserving ECN), IPv6 flow
+  label, window, ordered TCP options, MSS (cross-family ±20, Wi-Fi `1460/1440`,
+  cellular `1360/1220`, clamped to kernel MSS), WScale (capped `<= 8`), and
+  symmetric `TSval`/`TSecr` offsets.
+- Sets `IP_LOCAL_PORT_RANGE` (`49152–65535` for Windows/Apple and high-port
+  adaptive clients; `32768–60999` for Linux) and `TCP_WINDOW_CLAMP` before
+  `connect()`, with fail-open fallback on missing or expired adaptive snapshots.
+- Adds `reverse_bridge_policies` (`reverse_bridge_policy_v1`) so reverse-proxy
+  terminal nodes apply per-member fingerprint and EIM-NAT egress marks without
+  charging member traffic or connection quotas, and adds memory-only
+  `fingerprint.adaptive` / `fingerprint.adaptive.sync` relays
+  (`adaptive_fingerprint_v1`) from entry nodes to bound terminals.
+
 # X-Node v2.0.43
 
 Completes dual-stack `tcx` EIM-NAT, adds post-SYN TCP/IP fingerprint rewriting,

@@ -176,6 +176,21 @@ func (a *Agent) observeAdaptiveClientIP(userID int, ip netip.Addr) {
 }
 
 func parseUserMatcherID(matcher string) int {
+	if strings.HasPrefix(matcher, "regexp:") {
+		rest, ok := strings.CutPrefix(matcher, "regexp:^user@")
+		if !ok {
+			return 0
+		}
+		raw, suffix, hasColon := strings.Cut(rest, ":")
+		if !hasColon || strings.ContainsAny(suffix, "|()?") {
+			return 0
+		}
+		id, err := strconv.Atoi(raw)
+		if err != nil || id <= 0 {
+			return 0
+		}
+		return id
+	}
 	if !strings.HasPrefix(matcher, "user@") {
 		return 0
 	}

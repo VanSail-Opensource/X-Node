@@ -1,3 +1,17 @@
+# X-Node v2.0.47
+
+Fixes adaptive TCP/IP fingerprint relay from entry nodes to reverse-proxy
+terminals:
+
+- Updates `parseUserMatcherID` in `internal/agent/reverse_fp_sync.go` to accept
+  the panel's `regexp:^user@<id>:...` routing rule matchers (in addition to
+  plain `user@<id>:...` matchers) while rejecting ambiguous regex patterns
+  containing alternation, grouping, or optional quantifiers, so entry nodes
+  actually track and relay `fingerprint.adaptive` snapshots for adaptive
+  members routed through reverse portals.
+- Adds unit tests covering plain, `regexp:^user@...`, 64-bit, and invalid
+  matchers as well as `reverseFPSync.configure`.
+
 # X-Node v2.0.46
 
 Fixes severe TCP SYN-ACK corruption on hosts using `ifb*` ingress shaping

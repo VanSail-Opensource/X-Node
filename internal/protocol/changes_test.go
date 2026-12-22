@@ -14,7 +14,7 @@ func TestAllActionsAndConfigurationFieldsHaveConsumers(t *testing.T) {
 			t.Errorf("unclassified command %s", name)
 		}
 	}
-	fields := map[string]bool{"BlockedDomains": true, "Xray": true, "Users": true, "Providers": true, "Certificates": true, "InboundCertificates": true, "DDNS": true, "DNS": true, "Firewall": true, "BlockedPorts": true, "AssetHashes": true, "Updates": true, "Telemetry": true, "Torrent": true, "MemberOutbounds": true, "Features": true, "AbusePolicy": true, "Warp": true, "EIMNAT": true}
+	fields := map[string]bool{"BlockedDomains": true, "Xray": true, "Users": true, "Providers": true, "Certificates": true, "InboundCertificates": true, "DDNS": true, "DNS": true, "Firewall": true, "BlockedPorts": true, "AssetHashes": true, "Updates": true, "Telemetry": true, "Torrent": true, "MemberOutbounds": true, "Features": true, "AbusePolicy": true, "Warp": true, "EIMNAT": true, "ReverseBridgePolicies": true}
 	typ := reflect.TypeOf(Config{})
 	for i := 0; i < typ.NumField(); i++ {
 		if !fields[typ.Field(i).Name] {
@@ -79,9 +79,12 @@ func TestNativeProjectionPreservesAccountOrderAndEmptyShape(t *testing.T) {
 func TestRegistryUtilityAndFirewallChangesDoNotCompileNative(t *testing.T) {
 	base := Config{Xray: json.RawMessage(`{"inbounds":[]}`), Users: []User{{ID: 1, UUID: "owner", InboundTags: []string{"paid"}}}}
 	cases := map[string]func(*Config){
-		"control":          func(c *Config) { c.Users[0].BlockNew = true },
-		"fingerprint":      func(c *Config) { c.Users[0].FingerprintProfile = FingerprintWin11 },
-		"eim_nat":          func(c *Config) { c.Users[0].EIMNATEnabled = true },
+		"control":     func(c *Config) { c.Users[0].BlockNew = true },
+		"fingerprint": func(c *Config) { c.Users[0].FingerprintProfile = FingerprintWin11 },
+		"eim_nat":     func(c *Config) { c.Users[0].EIMNATEnabled = true },
+		"reverse_bridge_policies": func(c *Config) {
+			c.ReverseBridgePolicies = map[string]ReverseBridgePolicy{"rp-1": {UserID: 1, FingerprintProfile: FingerprintApple}}
+		},
 		"ports":            func(c *Config) { c.BlockedPorts = []PortRange{{From: 80, To: 80}} },
 		"firewall":         func(c *Config) { c.Firewall.Enabled = true },
 		"abuse_policy":     func(c *Config) { p := DefaultAbusePolicy(); c.AbusePolicy = &p },
